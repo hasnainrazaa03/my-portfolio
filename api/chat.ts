@@ -393,12 +393,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    return res.status(200).json({
-      reply,
-      sources: deriveChatLinks(question, reply, { live }),
-      ...(access.granted ? { provider: result.provider, model: result.model } : {}),
-      requestId,
-    });
+    // The model id only for an authenticated eval run (see the streaming path).
+    const evalFields = access.granted ? { provider: result.provider, model: result.model } : {};
+    return res.status(200).json({ reply, sources: deriveChatLinks(question, reply, { live }), ...evalFields, requestId });
   } catch (error) {
     console.error(`[chat:${requestId}] Internal error:`, error);
     await captureServerError(error, { requestId, route: '/api/chat' });

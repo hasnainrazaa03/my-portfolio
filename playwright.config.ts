@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { BYPASS_STATE, bypassEnabled } from './e2e/global-setup';
 
 /**
  * Playwright E2E — closes the "Add Playwright E2E" item that had been open in
@@ -22,6 +23,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  // Opens a protected Vercel preview (E2E_BASE_URL + VERCEL_AUTOMATION_BYPASS_SECRET); a no-op otherwise.
+  globalSetup: './e2e/global-setup.ts',
   // Fail the run if a test was accidentally left focused.
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -34,6 +37,8 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL || 'http://localhost:4173',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
+    // The preview's bypass cookie, written by globalSetup. Absent for local runs and production.
+    ...(bypassEnabled() ? { storageState: BYPASS_STATE } : {}),
   },
 
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

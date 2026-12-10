@@ -39,3 +39,12 @@ _roadmap/
 
 # Lighthouse CI writes collected reports here on every local `lhci autorun`.
 .lighthouseci/
+
+# Playwright: the Vercel preview bypass cookie (e2e/global-setup.ts)
+e2e/.auth/
+
+# npm run test:local reports, screenshots and the generated vercel dev config
+.local-test/
+
+# Vercel CLI state and caches (vercel link, vercel dev, npm run test:local)
+.vercel/

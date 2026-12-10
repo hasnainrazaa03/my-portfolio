@@ -309,8 +309,8 @@ ALLOWED_ORIGIN="https://your-domain.vercel.app"
 VERCEL_PREVIEW_PREFIX="my-portfolio"
 
 # Automated chat eval (scripts/evalChat.js): calls with this token skip
-# analytics and the public rate limit. 24+ random characters; same value in
-# GitHub Actions secrets.
+# analytics and the public rate limit. 24+ random characters, a different
+# value per Vercel environment (GitHub secrets EVAL_TOKEN / EVAL_TOKEN_PREVIEW).
 EVAL_TOKEN="..."
 
 # Rate limiting (optional overrides)
@@ -368,7 +368,7 @@ npm run eval:chat -- --base https://hasnainrazaa.vercel.app        # golden chat
 npm run review:ui -- --serve --compare https://hasnainrazaa.vercel.app   # screenshots, before and after
 ```
 
-The chat eval and the preview checks need secrets. In GitHub Actions: `EVAL_TOKEN` (24+ random characters, the same value as the Vercel env var), `VERCEL_AUTOMATION_BYPASS_SECRET` (Vercel → Project → Settings → Deployment Protection → Protection Bypass for Automation) and, optionally, `ANTHROPIC_API_KEY` for the Claude judge. Every job skips with a notice until its secret exists. For previews to answer chat questions, the provider keys must also be set for Vercel's Preview environment.
+The chat eval and the preview checks need secrets. `EVAL_TOKEN` is set in Vercel with a different random value (24+ characters) per environment, because any code a preview runs can read its environment: Production's value goes in the GitHub secret `EVAL_TOKEN`, Preview's in `EVAL_TOKEN_PREVIEW`. Also in GitHub: `VERCEL_AUTOMATION_BYPASS_SECRET` (Vercel → Project → Settings → Deployment Protection → Protection Bypass for Automation) and, optionally, `ANTHROPIC_API_KEY` for the Claude judge. Every job skips with a notice until its secret exists. For previews to answer chat questions, the provider keys must also be set for Vercel's Preview environment.
 
 ---
 

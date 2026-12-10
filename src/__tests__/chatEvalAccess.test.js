@@ -148,6 +148,17 @@ describe('POST /api/chat with the eval token', () => {
     expect(recordInteraction).toHaveBeenCalledTimes(1);
   });
 
+  it('shares one eval rate budget across all addresses', async () => {
+    process.env.EVAL_TOKEN = TOKEN;
+    const h = await handler();
+    const a = makeRes();
+    const b = makeRes();
+    await h(makeReq({ message: 'Where do you study?' }, { 'x-eval-token': TOKEN }), a);
+    await h(makeReq({ message: 'Where do you study?' }, { 'x-eval-token': TOKEN }), b);
+    // Two different IPs (makeReq gives each its own), one bucket: the second sees one fewer.
+    expect(Number(b.headers['x-ratelimit-remaining'])).toBe(Number(a.headers['x-ratelimit-remaining']) - 1);
+  });
+
   it('pins the chain to the requested provider', async () => {
     process.env.EVAL_TOKEN = TOKEN;
     await (await handler())(

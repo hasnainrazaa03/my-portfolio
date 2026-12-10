@@ -12,7 +12,7 @@ Run `npx vitest run src/__tests__/knownDefects.test.js src/__tests__/chatEval.te
 
 ## Live eval (costs money; at most two full runs per invocation)
 
-1. Target: production (`https://hasnainrazaa.vercel.app`) unless the caller gives a preview URL. Previews need `VERCEL_AUTOMATION_BYPASS_SECRET` in the environment.
+1. Target: production (`https://hasnainrazaa.vercel.app`) unless the caller gives a preview URL. Previews need `VERCEL_AUTOMATION_BYPASS_SECRET`, and `EVAL_TOKEN` set to the PREVIEW environment's value, which differs from production's.
 2. Run `node scripts/evalChat.js --base <url> --suite full --json "$TMPDIR/chat-eval.json" --summary "$TMPDIR/chat-eval.md"`.
    - It needs `EVAL_TOKEN` in the environment (never print it). Without it the run is skipped; say so. Use `--allow-public` only if the caller explicitly allows it: those calls are paced to the public rate limit and recorded in the analytics table.
    - `ANTHROPIC_API_KEY` enables the Claude judge for rubric items; without it they are rule-checked only. Say which mode ran.

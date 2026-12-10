@@ -10,19 +10,22 @@ name: Preview checks
 #
 # Repository secrets (each job skips with a notice when its secret is absent):
 #   VERCEL_AUTOMATION_BYPASS_SECRET  previews are behind Vercel Authentication
-#   EVAL_TOKEN                       the same value as the Vercel env var
+#   EVAL_TOKEN_PREVIEW               the EVAL_TOKEN set in Vercel's PREVIEW
+#                                    environment, deliberately not production's:
+#                                    any code a preview runs can read its env
 #   ANTHROPIC_API_KEY                optional: the Claude judge for rubric items
 #
-# Trust: this runs code from the deployed commit with these secrets. Vercel
-# deploys branches of this repository, and deploys forks only after a team
-# member authorises them, so only trusted code reaches this workflow.
+# Trust: this runs code from the deployed commit. Vercel deploys branches of
+# this repository, and deploys forks only after a team member authorises them
+# (keep Vercel's Git Fork Protection on). Secrets are scoped to the single step
+# that needs them, checkouts keep no token, and a secret is only ever sent to a
+# URL that is one of this project's Vercel preview hosts.
 
 on:
   deployment_status:
 
 permissions:
   contents: read
-  pull-requests: write
 
 # Per commit AND state: Vercel also reports `pending` for the same commit, and
 # that run (which skips) must not cancel the `success` run doing the work.
@@ -35,6 +38,7 @@ jobs:
     if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
     runs-on: ubuntu-latest
     outputs:
+      base: ${{ steps.url.outputs.base }}
       bypass: ${{ steps.secrets.outputs.bypass }}
       eval: ${{ steps.secrets.outputs.eval }}
       chat_changed: ${{ steps.diff.outputs.chat_changed }}
@@ -43,17 +47,29 @@ jobs:
         with:
           ref: ${{ github.event.deployment.sha }}
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: The deployment is one of this project's previews
+        id: url
+        env:
+          URL: ${{ github.event.deployment_status.environment_url }}
+        run: |
+          if [[ "$URL" =~ ^https://my-portfolio-[a-z0-9-]+\.vercel\.app/?$ ]]; then
+            echo "base=${URL%/}" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Not a my-portfolio preview host: '$URL'. No secrets are sent to it; checks skipped."
+          fi
 
       - name: Which secrets are configured
         id: secrets
         env:
           BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-          EVAL: ${{ secrets.EVAL_TOKEN }}
+          EVAL: ${{ secrets.EVAL_TOKEN_PREVIEW }}
         run: |
           echo "bypass=$([ -n "$BYPASS" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "eval=$([ -n "$EVAL" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           [ -n "$BYPASS" ] || echo "::notice::VERCEL_AUTOMATION_BYPASS_SECRET is not set: previews are protected, so preview checks are skipped."
-          [ -n "$EVAL" ] || echo "::notice::EVAL_TOKEN is not set: the preview chat eval is skipped."
+          [ -n "$EVAL" ] || echo "::notice::EVAL_TOKEN_PREVIEW is not set: the preview chat eval is skipped."
 
       - name: Does the change touch the chat?
         id: diff
@@ -71,48 +87,45 @@ jobs:
 
   e2e:
     needs: gate
-    if: needs.gate.outputs.bypass == 'true'
+    if: needs.gate.outputs.base != '' && needs.gate.outputs.bypass == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      E2E_BASE_URL: ${{ github.event.deployment_status.environment_url }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.deployment.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # No report artifact here: its traces would carry the preview's bypass
+      # cookie, and artifacts on a public repository are downloadable. The
+      # failing spec and its error are in this step's log.
       - name: E2E against the preview
+        env:
+          E2E_BASE_URL: ${{ needs.gate.outputs.base }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: npx playwright test
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: preview-playwright-report
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 7
 
   chat-eval:
     needs: gate
-    if: needs.gate.outputs.bypass == 'true' && needs.gate.outputs.eval == 'true' && needs.gate.outputs.chat_changed == 'true'
+    if: needs.gate.outputs.base != '' && needs.gate.outputs.bypass == 'true' && needs.gate.outputs.eval == 'true' && needs.gate.outputs.chat_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
     env:
-      BASE: ${{ github.event.deployment_status.environment_url }}
+      BASE: ${{ needs.gate.outputs.base }}
       SHA: ${{ github.event.deployment.sha }}
-      EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.deployment.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -122,6 +135,10 @@ jobs:
       - name: Golden chat eval against the preview
         id: eval
         continue-on-error: true
+        env:
+          EVAL_TOKEN: ${{ secrets.EVAL_TOKEN_PREVIEW }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node scripts/evalChat.js --base "$BASE" --suite full --summary chat-eval.md --json chat-eval.json
 
       - name: Post the scorecard on the pull request
@@ -133,10 +150,12 @@ jobs:
         run: |
           [ -f chat-eval.md ] || exit 0
           pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty')
-          [ -n "$pr" ] || { echo "No pull request for $SHA; scorecard is in the job summary."; exit 0; }
+          [ -n "$pr" ] || { echo "No pull request for $SHA; the scorecard is in the job summary."; exit 0; }
           marker='<!-- chat-eval -->'
           { echo "$marker"; cat chat-eval.md; echo; echo "Preview ${SHA:0:7} · [run]($RUN_URL)"; } > comment.md
-          existing=$(gh api "repos/$REPO/issues/$pr/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | tail -1)
+          # Only this workflow's own comment: anyone can type the marker on a public PR.
+          existing=$(gh api "repos/$REPO/issues/$pr/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | tail -1)
           if [ -n "$existing" ]; then
             gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F body=@comment.md >/dev/null
           else

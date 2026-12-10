@@ -55,7 +55,10 @@ const chatLimiter = createDurableLimiter({ windowMs: RATE_LIMIT_WINDOW_MS, max: 
 // Authenticated eval runs (see _lib/evalAccess.ts) get their own budget: a
 // 20-question golden run must not trip the public limiter, and must not be
 // unlimited either — the token lifts a cost guard, so a leak stays bounded.
+// ONE bucket for all eval traffic, not one per IP: a leaked token used from
+// many addresses still gets 60 a minute in total.
 const EVAL_RATE_LIMIT_MAX = 60;
+const EVAL_BUCKET = 'all-eval-traffic';
 const evalLimiter = createDurableLimiter({ windowMs: 60_000, max: EVAL_RATE_LIMIT_MAX, prefix: 'chat-eval' });
 
 // Static directive header — security/persona rules. NEVER derived from client
@@ -279,7 +282,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (access.granted) res.setHeader('x-eval', '1');
 
   const ip = getClientIp(req);
-  const { limited, remaining, resetAt } = await (access.granted ? evalLimiter : chatLimiter)(ip);
+  const { limited, remaining, resetAt } = await (access.granted ? evalLimiter(EVAL_BUCKET) : chatLimiter(ip));
   res.setHeader('X-RateLimit-Limit', String(access.granted ? EVAL_RATE_LIMIT_MAX : RATE_LIMIT_MAX));
   res.setHeader('X-RateLimit-Remaining', String(Math.max(0, remaining)));
   res.setHeader('X-RateLimit-Reset', String(Math.ceil(resetAt / 1000)));

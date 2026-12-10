@@ -240,6 +240,8 @@ describe('wiring', () => {
     expect(scripts['test:local']).toBe('node scripts/testLocal.js');
     expect(scripts['serve:local']).toBe('node scripts/testLocal.js --serve');
     expect(read('.gitignore')).toMatch(/^\.local-test\/$/m);
+    // vercel dev writes its state here; untracked, it would trip the pre-merge agent's clean-tree check
+    expect(read('.gitignore')).toMatch(/^\.vercel\/$/m);
   });
 
   it('serves the BUILT site behind vercel dev, through serveDist', () => {

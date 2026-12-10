@@ -1,0 +1,83 @@
+name: Chat fallbacks
+
+# Weekly proof that the chat's fallback providers still answer. Production
+# runs Anthropic first, so Gemini and Hugging Face only ever serve a visitor
+# during an Anthropic outage: exactly when nobody is watching. Model ids rot
+# (two defaults were already dead at the last audit), and a fallback that
+# fails silently hands visitors canned replies.
+#
+# Each provider is pinned in turn with the eval token (api/_lib/evalAccess.ts)
+# and asked the smoke questions. Style checks are skipped for a fallback; the
+# question is whether it answers, correctly. Failures open or update an issue
+# labelled chat-fallback; a clean run closes it. Without EVAL_TOKEN it skips.
+
+on:
+  schedule:
+    # Mondays 15:41 UTC, off the hour so GitHub does not drop it under load.
+    - cron: '41 15 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  SITE: https://hasnainrazaa.vercel.app
+
+jobs:
+  fallbacks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Gemini answers
+        id: gemini
+        continue-on-error: true
+        run: node scripts/evalChat.js --base "$SITE" --suite smoke --provider gemini --no-judge --summary gemini.md
+
+      - name: Hugging Face answers
+        id: huggingface
+        continue-on-error: true
+        run: node scripts/evalChat.js --base "$SITE" --suite smoke --provider huggingface --no-judge --summary huggingface.md
+
+      - name: Open, update or close the tracking issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMINI: ${{ steps.gemini.outcome }}
+          HUGGINGFACE: ${{ steps.huggingface.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          label=chat-fallback
+          gh label create "$label" --color D93F0B \
+            --description "A chat fallback provider is not answering" --force >/dev/null 2>&1 || true
+          open=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
+
+          if [ "$GEMINI" = "success" ] && [ "$HUGGINGFACE" = "success" ]; then
+            [ -n "$open" ] && gh issue close "$open" --comment "Recovered: both fallbacks answer. [Run]($RUN_URL)"
+            echo "Both fallbacks healthy (or skipped without EVAL_TOKEN)."
+            exit 0
+          fi
+
+          {
+            echo "A chat fallback provider failed its weekly check. [Run]($RUN_URL)"
+            echo
+            echo "**Gemini:** $GEMINI"
+            cat gemini.md 2>/dev/null || echo "(no output)"
+            echo
+            echo "**Hugging Face:** $HUGGINGFACE"
+            cat huggingface.md 2>/dev/null || echo "(no output)"
+          } > body.md
+
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file body.md
+          else
+            gh issue create --title "Chat fallback provider failing" --label "$label" --body-file body.md
+          fi
+          exit 1

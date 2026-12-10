@@ -1,0 +1,160 @@
+name: Preview checks
+
+# Runs when Vercel finishes a PREVIEW deployment of a branch, so every pull
+# request is tested as the deployment it will become, before it is merged:
+#   - the end-to-end suite against the preview (CI only tests `vite preview`,
+#     which has neither Vercel's routing nor the serverless functions);
+#   - the golden chat eval (scripts/evalChat.js), when the change touches the
+#     chat, the content it draws on, or the eval itself. Its scorecard is
+#     posted on the pull request.
+#
+# Repository secrets (each job skips with a notice when its secret is absent):
+#   VERCEL_AUTOMATION_BYPASS_SECRET  previews are behind Vercel Authentication
+#   EVAL_TOKEN                       the same value as the Vercel env var
+#   ANTHROPIC_API_KEY                optional: the Claude judge for rubric items
+#
+# Trust: this runs code from the deployed commit with these secrets. Vercel
+# deploys branches of this repository, and deploys forks only after a team
+# member authorises them, so only trusted code reaches this workflow.
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# Per commit AND state: Vercel also reports `pending` for the same commit, and
+# that run (which skips) must not cancel the `success` run doing the work.
+concurrency:
+  group: preview-${{ github.event.deployment.sha }}-${{ github.event.deployment_status.state }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
+    runs-on: ubuntu-latest
+    outputs:
+      bypass: ${{ steps.secrets.outputs.bypass }}
+      eval: ${{ steps.secrets.outputs.eval }}
+      chat_changed: ${{ steps.diff.outputs.chat_changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          fetch-depth: 0
+
+      - name: Which secrets are configured
+        id: secrets
+        env:
+          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          EVAL: ${{ secrets.EVAL_TOKEN }}
+        run: |
+          echo "bypass=$([ -n "$BYPASS" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "eval=$([ -n "$EVAL" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          [ -n "$BYPASS" ] || echo "::notice::VERCEL_AUTOMATION_BYPASS_SECRET is not set: previews are protected, so preview checks are skipped."
+          [ -n "$EVAL" ] || echo "::notice::EVAL_TOKEN is not set: the preview chat eval is skipped."
+
+      - name: Does the change touch the chat?
+        id: diff
+        env:
+          SHA: ${{ github.event.deployment.sha }}
+        run: |
+          git fetch --quiet origin main
+          changed=$(git diff --name-only origin/main..."$SHA" || true)
+          echo "$changed"
+          if echo "$changed" | grep -Eq '^(api/|src/constants\.ts$|src/data/|evals/|scripts/evalChat\.js$|vercel\.json$)'; then
+            echo "chat_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "chat_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  e2e:
+    needs: gate
+    if: needs.gate.outputs.bypass == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      E2E_BASE_URL: ${{ github.event.deployment_status.environment_url }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: E2E against the preview
+        run: npx playwright test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: preview-playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  chat-eval:
+    needs: gate
+    if: needs.gate.outputs.bypass == 'true' && needs.gate.outputs.eval == 'true' && needs.gate.outputs.chat_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE: ${{ github.event.deployment_status.environment_url }}
+      SHA: ${{ github.event.deployment.sha }}
+      EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+
+      - name: Golden chat eval against the preview
+        id: eval
+        continue-on-error: true
+        run: node scripts/evalChat.js --base "$BASE" --suite full --summary chat-eval.md --json chat-eval.json
+
+      - name: Post the scorecard on the pull request
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -f chat-eval.md ] || exit 0
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty')
+          [ -n "$pr" ] || { echo "No pull request for $SHA; scorecard is in the job summary."; exit 0; }
+          marker='<!-- chat-eval -->'
+          { echo "$marker"; cat chat-eval.md; echo; echo "Preview ${SHA:0:7} · [run]($RUN_URL)"; } > comment.md
+          existing=$(gh api "repos/$REPO/issues/$pr/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | tail -1)
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F body=@comment.md >/dev/null
+          else
+            gh pr comment "$pr" --repo "$REPO" --body-file comment.md
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: chat-eval
+          path: |
+            chat-eval.md
+            chat-eval.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Fail if the eval failed
+        if: steps.eval.outcome == 'failure'
+        run: |
+          echo "::error::The golden chat eval failed. See the scorecard on the pull request."
+          exit 1

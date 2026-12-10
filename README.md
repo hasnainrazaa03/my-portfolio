@@ -186,7 +186,7 @@ The chat system speaks in **first-person as Hasnain** — not a generic bot.
 - Content-driven badges wall sourced from `constants.ACHIEVEMENTS`
 
 ### 🧪 Testing
-- **Vitest** — ~1,140 unit and component tests across ~100 files, with coverage thresholds enforced in CI
+- **Vitest** — ~1,150 unit and component tests across ~100 files, with coverage thresholds enforced in CI
 - **Playwright** — 46 end-to-end specs against the built site locally; against production (`E2E_BASE_URL`) they add API checks and run daily from `.github/workflows/production.yml`, which opens a `production-health` issue on failure and closes it on recovery
 - **Content gates** — the content schema, résumé-PDF parity, claim integrity (phrasings the evidence cannot support), sitemap, social-card and app-icon freshness
 - **Golden chat eval** — 24 questions in `evals/chat/golden.json` (recruiter basics, every role and major project, follow-up memory, personas, off-topic and injection attempts, forbidden claims), asked over HTTP by `scripts/evalChat.js` against any deployment and graded by named rule checks plus an optional Claude judge. Today's defects sit in a `known` map with the phase that fixes them: reported, not failed, so anything new fails the run. Code-level defects are pinned the same way as `it.fails` tests in `src/__tests__/knownDefects.test.js`

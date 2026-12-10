@@ -15,7 +15,9 @@ git clone https://github.com/hasnainrazaa03/my-portfolio.git
 cd my-portfolio
 npm install                  # no --legacy-peer-deps: peer conflicts are fixed, not overridden
 cp .env.example .env.local   # then fill in keys; see README.md
-vercel dev                   # frontend + serverless functions
+npm run serve:local          # the built site + serverless functions, no Vercel login
+# or
+vercel dev                   # with hot reload (needs vercel login + vercel link)
 # or
 npm run dev                  # frontend only (chat / analytics will be offline)
 ```
@@ -26,6 +28,8 @@ npm run dev                  # frontend only (chat / analytics will be offline)
 npm run verify                         # every CI step in order: lint, typecheck, content
                                        # gates, tests, build, bundle budget, deps, E2E
 ```
+
+Before the PR is merged (merging deploys to the live site), it is run as a local copy of production with `npm run test:local` (`-- --suite full` for chat or content changes). The pre-merge agent in `.claude/agents/` runs it and gives a GO or NO-GO.
 
 On the pull request, the Vercel preview gets the E2E suite and, if the change touches the chat or its content, the golden chat eval, whose scorecard is posted as a comment. If you fix a known defect, flip its test in `src/__tests__/knownDefects.test.js` from `it.fails` to `it`, or delete its `known` entry in `evals/chat/golden.json`. `CLAUDE.md` describes the full loop.
 

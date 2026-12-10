@@ -4,6 +4,8 @@ import { applyCors } from './_lib/cors.js';
 import {
   runChain,
   runChainStream,
+  pinnedProviders,
+  pinnedStreamProviders,
   AllProvidersFailedError,
   StreamInterruptedError,
   type ChatTurn,
@@ -15,6 +17,7 @@ import { asksAboutRecentWork, formatRecentWork, getRecentWork } from './_lib/git
 import { buildTurns, unwrapUser } from './_lib/history.js';
 import { formatReply } from './_lib/replyFormat.js';
 import { captureServerError, flushSentry } from './_lib/sentry.js';
+import { evalAccess, type EvalAccess } from './_lib/evalAccess.js';
 import { randomUUID } from 'node:crypto';
 import { PERSONAL_INFO, PROJECTS, EXPERIENCE, SKILLS, EDUCATION } from '../src/constants.js';
 import { buildKnowledgeBlock } from '../src/data/buildKnowledge.js';
@@ -49,6 +52,11 @@ function positiveInt(raw: string | undefined, fallback: number): number {
 const RATE_LIMIT_MAX = positiveInt(process.env.CHAT_RATE_LIMIT_MAX, 10);
 const RATE_LIMIT_WINDOW_MS = positiveInt(process.env.CHAT_RATE_LIMIT_WINDOW_MS, 60_000);
 const chatLimiter = createDurableLimiter({ windowMs: RATE_LIMIT_WINDOW_MS, max: RATE_LIMIT_MAX, prefix: 'chat' });
+// Authenticated eval runs (see _lib/evalAccess.ts) get their own budget: a
+// 20-question golden run must not trip the public limiter, and must not be
+// unlimited either — the token lifts a cost guard, so a leak stays bounded.
+const EVAL_RATE_LIMIT_MAX = 60;
+const evalLimiter = createDurableLimiter({ windowMs: 60_000, max: EVAL_RATE_LIMIT_MAX, prefix: 'chat-eval' });
 
 // Static directive header — security/persona rules. NEVER derived from client
 // input. The `=== ABOUT ME ===` facts that follow are generated from the
@@ -157,6 +165,7 @@ async function streamResponse(
   /** The visitor's own last turn, before any live-data block was put ahead of it. */
   visitorTurn: string,
   live: boolean,
+  access: EvalAccess,
 ): Promise<void> {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -187,9 +196,10 @@ async function streamResponse(
       ({ provider, error }) => {
         console.warn(`[chat:${requestId}] provider ${provider} failed: ${error}`);
       },
+      access.provider ? pinnedStreamProviders(access.provider) : undefined,
     );
 
-    console.log(`[chat:${requestId}] streamed by ${result.provider}/${result.model}`);
+    console.log(`[chat:${requestId}] streamed by ${result.provider}/${result.model}${access.granted ? ' (eval)' : ''}`);
     // NO res.setHeader here. Headers were flushed before the first token (that
     // early flush is most of the perceived speedup), so setting one now throws
     // ERR_HTTP_HEADERS_SENT — which the catch below then misreported as an
@@ -209,6 +219,9 @@ async function streamResponse(
       reply,
       sources: deriveChatLinks(question, reply, { live }),
       provider: result.provider,
+      // The model id only for an authenticated eval run, so the daily check can
+      // report what production actually serves; visitors get the vendor only.
+      ...(access.granted ? { model: result.model } : {}),
       requestId,
     });
 
@@ -219,15 +232,19 @@ async function streamResponse(
     // here anyway — the `done` frame above already carries the full reply, and
     // the client returns on that frame rather than waiting for the stream to
     // close (see readEventStream in src/services/chatService.ts).
-    await recordInteraction({
-      // unwrapped: the <<USER>> delimiters are a prompt artifact, not part
-      // of what the visitor asked, and they were leaking into every row.
-      question,
-      response: reply,
-      sessionId,
-      ip,
-      requestId,
-    });
+    // Eval runs are not visitors: their golden questions stay out of the
+    // analytics table that /insights charts.
+    if (!access.granted) {
+      await recordInteraction({
+        // unwrapped: the <<USER>> delimiters are a prompt artifact, not part
+        // of what the visitor asked, and they were leaking into every row.
+        question,
+        response: reply,
+        sessionId,
+        ip,
+        requestId,
+      });
+    }
 
     res.end();
   } catch (err) {
@@ -256,9 +273,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed', requestId });
 
+  const access = evalAccess(req.headers);
+  // Tells the eval runner its token was accepted, before any model call: its
+  // preflight is a malformed body that stops at the 400 below.
+  if (access.granted) res.setHeader('x-eval', '1');
+
   const ip = getClientIp(req);
-  const { limited, remaining, resetAt } = await chatLimiter(ip);
-  res.setHeader('X-RateLimit-Limit', String(RATE_LIMIT_MAX));
+  const { limited, remaining, resetAt } = await (access.granted ? evalLimiter : chatLimiter)(ip);
+  res.setHeader('X-RateLimit-Limit', String(access.granted ? EVAL_RATE_LIMIT_MAX : RATE_LIMIT_MAX));
   res.setHeader('X-RateLimit-Remaining', String(Math.max(0, remaining)));
   res.setHeader('X-RateLimit-Reset', String(Math.ceil(resetAt / 1000)));
   if (limited) {
@@ -326,14 +348,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (body?.stream === true) {
-      return streamResponse(req, res, requestId, effectiveSystemPrompt, turns, sessionId, ip, visitorTurn, live);
+      return streamResponse(req, res, requestId, effectiveSystemPrompt, turns, sessionId, ip, visitorTurn, live, access);
     }
 
     let result;
     try {
-      result = await runChain(effectiveSystemPrompt, turns, ({ provider, error }) => {
-        console.warn(`[chat:${requestId}] provider ${provider} failed: ${error}`);
-      });
+      result = await runChain(
+        effectiveSystemPrompt,
+        turns,
+        ({ provider, error }) => {
+          console.warn(`[chat:${requestId}] provider ${provider} failed: ${error}`);
+        },
+        access.provider ? pinnedProviders(access.provider) : undefined,
+      );
     } catch (chainErr) {
       const detail = chainErr instanceof AllProvidersFailedError ? chainErr.message : String(chainErr);
       console.error(`[chat:${requestId}] ${detail}`);
@@ -356,15 +383,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // after the response may never run. This one does cost the caller the
     // insert latency, but this path is now only reached by bundles cached from
     // before streaming shipped and by direct API calls — the app always streams.
-    await recordInteraction({
-      question,
-      response: reply,
-      sessionId,
-      ip,
+    if (!access.granted) {
+      await recordInteraction({
+        question,
+        response: reply,
+        sessionId,
+        ip,
+        requestId,
+      });
+    }
+
+    return res.status(200).json({
+      reply,
+      sources: deriveChatLinks(question, reply, { live }),
+      ...(access.granted ? { provider: result.provider, model: result.model } : {}),
       requestId,
     });
-
-    return res.status(200).json({ reply, sources: deriveChatLinks(question, reply, { live }), requestId });
   } catch (error) {
     console.error(`[chat:${requestId}] Internal error:`, error);
     await captureServerError(error, { requestId, route: '/api/chat' });

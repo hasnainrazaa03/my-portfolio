@@ -186,9 +186,13 @@ The chat system speaks in **first-person as Hasnain** — not a generic bot.
 - Content-driven badges wall sourced from `constants.ACHIEVEMENTS`
 
 ### 🧪 Testing
-- **Vitest** — ~1,050 unit and component tests across ~100 files, with coverage thresholds enforced in CI
+- **Vitest** — ~1,140 unit and component tests across ~100 files, with coverage thresholds enforced in CI
 - **Playwright** — 46 end-to-end specs against the built site locally; against production (`E2E_BASE_URL`) they add API checks and run daily from `.github/workflows/production.yml`, which opens a `production-health` issue on failure and closes it on recovery
 - **Content gates** — the content schema, résumé-PDF parity, claim integrity (phrasings the evidence cannot support), sitemap, social-card and app-icon freshness
+- **Golden chat eval** — 24 questions in `evals/chat/golden.json` (recruiter basics, every role and major project, follow-up memory, personas, off-topic and injection attempts, forbidden claims), asked over HTTP by `scripts/evalChat.js` against any deployment and graded by named rule checks plus an optional Claude judge. Today's defects sit in a `known` map with the phase that fixes them: reported, not failed, so anything new fails the run. Code-level defects are pinned the same way as `it.fails` tests in `src/__tests__/knownDefects.test.js`
+- **Preview checks** — when Vercel finishes a preview of a branch, `.github/workflows/preview.yml` runs the E2E suite against that deployment and, for chat or content changes, the golden eval, posting its scorecard on the pull request
+- **Live chat checks** — the daily production run also asks the live chat two golden questions; `chat-fallback.yml` pins Gemini and then Hugging Face weekly, so a dead fallback is found before an outage needs it. Eval calls carry `EVAL_TOKEN`, which keeps them out of the analytics table and off the public rate limit
+- **Review agents** — `.claude/agents/` holds a verifier, a chat evaluator, a UI reviewer and a content checker for Claude Code; `CLAUDE.md` describes the loop they run in
 
 ### 🛡️ Supply-chain & CI
 - GitHub Actions on Node 22 (`actions/checkout@v7`, `setup-node@v7`): lint, typecheck (client and API), tests with coverage, build, and an initial-payload bundle budget
@@ -304,6 +308,11 @@ LLM_TIMEOUT_MS="8000"                              # per-provider budget
 ALLOWED_ORIGIN="https://your-domain.vercel.app"
 VERCEL_PREVIEW_PREFIX="my-portfolio"
 
+# Automated chat eval (scripts/evalChat.js): calls with this token skip
+# analytics and the public rate limit. 24+ random characters; same value in
+# GitHub Actions secrets.
+EVAL_TOKEN="..."
+
 # Rate limiting (optional overrides)
 CHAT_RATE_LIMIT_MAX="10"
 CHAT_RATE_LIMIT_WINDOW_MS="60000"
@@ -350,11 +359,16 @@ npm run dev
 
 ### 4. Run Tests
 ```bash
+npm run verify                     # every CI step in order, one summary table
 npm run lint && npm run typecheck
 npx vitest run                     # unit + component tests
 npm run build && npx playwright test          # E2E against the local build
 E2E_BASE_URL=https://hasnainrazaa.vercel.app npx playwright test   # against production
+npm run eval:chat -- --base https://hasnainrazaa.vercel.app        # golden chat eval (needs EVAL_TOKEN)
+npm run review:ui -- --serve --compare https://hasnainrazaa.vercel.app   # screenshots, before and after
 ```
+
+The chat eval and the preview checks need secrets. In GitHub Actions: `EVAL_TOKEN` (24+ random characters, the same value as the Vercel env var), `VERCEL_AUTOMATION_BYPASS_SECRET` (Vercel → Project → Settings → Deployment Protection → Protection Bypass for Automation) and, optionally, `ANTHROPIC_API_KEY` for the Claude judge. Every job skips with a notice until its secret exists. For previews to answer chat questions, the provider keys must also be set for Vercel's Preview environment.
 
 ---
 

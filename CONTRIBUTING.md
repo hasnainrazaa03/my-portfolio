@@ -23,12 +23,11 @@ npm run dev                  # frontend only (chat / analytics will be offline)
 ## Before opening a PR
 
 ```bash
-npm run lint && npm run typecheck      # ESLint, and tsc for both client and api/
-npx vitest run                         # unit + component tests
-npm run build && npm run check:bundle  # build, then the initial-payload budget
-npx playwright test                    # E2E against the built site
-npm run sitemap:check && npm run og:check && npm run icons:check
+npm run verify                         # every CI step in order: lint, typecheck, content
+                                       # gates, tests, build, bundle budget, deps, E2E
 ```
+
+On the pull request, the Vercel preview gets the E2E suite and, if the change touches the chat or its content, the golden chat eval, whose scorecard is posted as a comment. If you fix a known defect, flip its test in `src/__tests__/knownDefects.test.js` from `it.fails` to `it`, or delete its `known` entry in `evals/chat/golden.json`. `CLAUDE.md` describes the full loop.
 
 ## What this project will not accept
 

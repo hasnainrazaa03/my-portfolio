@@ -96,7 +96,11 @@ jobs:
         continue-on-error: true
         env:
           E2E_BASE_URL: ${{ env.SITE }}
-        run: npx playwright test 2>&1 | tee e2e.txt
+        # pipefail: without it the step's status is tee's, always success, and
+        # a failing suite never reached the tracking issue below.
+        run: |
+          set -o pipefail
+          npx playwright test 2>&1 | tee e2e.txt
 
       # Asks the live chat two golden questions (evals/chat/golden.json, suite
       # smoke): Claude must answer, within budget, with the right facts and none

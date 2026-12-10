@@ -52,6 +52,8 @@ Then find the cause of every failure: the test or rule, the file and line, and w
 
 ## Verdict
 
+The local runs take several minutes, so run `gh pr checks <N>` once more first: a check that was pending may have finished.
+
 - **NO-GO** if any GitHub check failed, any local step failed, the chat has a failure that is not a known defect, the UI has a new problem, or the PR has conflicts.
 - **GO after you check** if everything that ran passed, but something could not run: a check still pending, the chat step skipped, the preview jobs skipped for missing secrets. Name exactly what was not tested.
 - **GO** only if every check ran and passed.

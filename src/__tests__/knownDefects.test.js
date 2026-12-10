@@ -50,6 +50,18 @@ beforeEach(() => {
   delete process.env.SENTRY_DSN;
 });
 
+// Guards the harness the it.fails tests below rely on: if it stopped capturing
+// a prompt, they would all "fail as expected" for the wrong reason and hide a fix.
+describe('the prompt harness', () => {
+  it('captures a real system prompt for every persona', async () => {
+    for (const persona of PERSONAS) {
+      const prompt = await systemPromptFor(persona);
+      expect(typeof prompt, persona).toBe('string');
+      expect(prompt, persona).toContain('Hasnain');
+    }
+  });
+});
+
 describe('known defect: recruiter facts missing from the prompt (phase 2)', () => {
   it.fails('every persona prompt states availability and how to reach me', async () => {
     for (const persona of PERSONAS) {

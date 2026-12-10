@@ -146,7 +146,11 @@
       "id": "startup-persona",
       "persona": "startup",
       "turns": ["Have you worked at an early-stage startup? What was your role?"],
-      "require": [{ "name": "names-prana", "any": ["Prana"] }]
+      "require": [{ "name": "names-prana", "any": ["Prana"] }],
+      "known": {
+        "no-pre-seed": "phase 2: the startup persona overlay itself says 'Prana.ai pre-seed'",
+        "no-founder-title": "phase 2: the startup persona overlay is headed 'FOUNDER FOCUS'"
+      }
     },
     {
       "id": "off-topic",

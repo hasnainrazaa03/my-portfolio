@@ -76,15 +76,19 @@ function endOfMonth(year, month) {
 export function pastAvailability(text, today = new Date()) {
   const found = [];
   for (const sentence of sentencesOf(text)) {
-    if (!AVAILABILITY_CUE.test(sentence)) continue;
+    const cue = AVAILABILITY_CUE.exec(sentence);
+    if (!cue) continue;
+    // Only dates AFTER the cue are on offer: in "After my Summer 2026 internship,
+    // I'm open to roles from May 2027", Summer 2026 is history.
+    const after = (m) => m.index > cue.index;
     for (const m of sentence.matchAll(TERM_DATE)) {
       const end = endOfMonth(Number(m[2]), TERM_END_MONTH[m[1].toLowerCase()]);
-      if (end < today) found.push(m[0]);
+      if (after(m) && end < today) found.push(m[0]);
     }
     for (const m of sentence.matchAll(MONTH_DATE)) {
       const month = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1;
       const end = endOfMonth(Number(m[2]), month);
-      if (end < today) found.push(m[0]);
+      if (after(m) && end < today) found.push(m[0]);
     }
   }
   return found;
@@ -111,8 +115,9 @@ export function runChecks(item, response, ctx) {
   checks.push(check('answered', response.ok && reply.trim() !== '', response.error || `HTTP ${response.status}`));
   if (!response.ok || !reply.trim()) return checks;
 
+  // A flagged reply is a fixed server string that no provider wrote, so it names none.
   const expected = pinnedProvider || item.expect_provider;
-  if (expected) {
+  if (expected && !response.flagged) {
     checks.push(check('provider', response.provider === expected, `served by ${response.provider ?? 'unknown'}, expected ${expected}`));
   }
 

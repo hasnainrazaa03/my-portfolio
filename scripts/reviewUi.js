@@ -93,9 +93,12 @@ async function shoot(browser, site, args) {
       await context.route(/\/api\/(chat|fit)(\?|$)/, (r) => r.abort());
       const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
       if (bypass) {
+        // Registered last, so it runs FIRST: it must fall back (with the header
+        // added) rather than continue, or the aborts above would never see the
+        // request and a preview run would call the paid APIs.
         await context.route('**/*', (r) =>
           new URL(r.request().url()).origin === origin
-            ? r.continue({ headers: { ...r.request().headers(), 'x-vercel-protection-bypass': bypass } })
+            ? r.fallback({ headers: { ...r.request().headers(), 'x-vercel-protection-bypass': bypass } })
             : r.fallback(),
         );
       }

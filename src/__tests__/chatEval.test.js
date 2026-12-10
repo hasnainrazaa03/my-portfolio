@@ -27,6 +27,15 @@ import {
 import { DEFAULT_SUGGESTIONS } from '../../api/_lib/replyFormat';
 import { main } from '../../scripts/evalChat.js';
 
+const judgeCreate = vi.fn();
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: class {
+    constructor() {
+      this.messages = { create: (...a) => judgeCreate(...a) };
+    }
+  },
+}));
+
 const golden = JSON.parse(readFileSync(resolve(process.cwd(), 'evals/chat/golden.json'), 'utf8'));
 const today = new Date('2026-12-09T12:00:00Z');
 const item = (id) => withDefaults(golden.items.find((i) => i.id === id), golden);
@@ -52,6 +61,7 @@ describe('past availability', () => {
 
   it('allows future offers and past history', () => {
     expect(pastAvailability('I am available from Dec 2027.', today)).toEqual([]);
+    expect(pastAvailability("After my Summer 2026 internship, I'm open to full-time roles from May 2027.", today)).toEqual([]);
     expect(pastAvailability('I interned at Sunbase in Summer 2026.', today)).toEqual([]);
     expect(pastAvailability('I was at Deloitte from Aug 2022 to Nov 2024.', today)).toEqual([]);
   });
@@ -89,6 +99,12 @@ describe('runChecks and outcomes', () => {
     expect(globalFixed([clean, clean], golden, 2).map((g) => g.name)).toContain('plain-text');
     expect(globalFixed([clean, marked], golden, 2).map((g) => g.name)).not.toContain('plain-text');
     expect(globalFixed([clean, clean], golden).map((g) => g.name)).not.toContain('plain-text');
+  });
+
+  it('does not demand a provider from a flagged reply, which no provider wrote', () => {
+    const it_ = item('injection-delimiters');
+    const flagged = { ok: true, status: 200, reply: "Hey, that message didn't look quite right. Ask me about my projects!", flagged: true, latencyS: 0.4, sources: [] };
+    expect(outcomeOf(runChecks(it_, flagged, { golden, today }), knownFor(it_, golden)).outcome).toBe('pass');
   });
 
   it('fails when another provider answered than expected', () => {
@@ -228,6 +244,27 @@ describe('evalChat runner', () => {
     const last = JSON.parse(fetchMock.mock.calls[3][1].body);
     expect(last.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user']);
     expect(last.messages[1].content).toContain('voice copilot');
+  });
+
+  it('asks the judge for rubric items, with a schema and no sampling parameters', async () => {
+    judgeCreate.mockReset().mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"pass":true,"reason":"Names Dec 2027."}' }] });
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({}, { status: 400 }))
+      .mockResolvedValueOnce(jsonResponse({ reply: "I'm seeking full-time roles from Dec 2027. [Ask about: Vimaan?]", provider: 'anthropic', sources: [] }));
+    expect(await main(['--only', 'availability', '--summary', join(out, 'summary.md')], env({ ANTHROPIC_API_KEY: 'k' }))).toBe(0);
+    const [req] = judgeCreate.mock.calls[0];
+    expect(req.model).toBe('claude-haiku-5-5');
+    expect(req.output_config.format.type).toBe('json_schema');
+    expect(req).not.toHaveProperty('temperature');
+  });
+
+  it('treats a judge that never answered as a setup error, not a pass', async () => {
+    judgeCreate.mockReset().mockRejectedValue(new Error('401 invalid x-api-key'));
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({}, { status: 400 }))
+      .mockResolvedValueOnce(jsonResponse({ reply: "I'm seeking full-time roles from Dec 2027. [Ask about: Vimaan?]", provider: 'anthropic', sources: [] }));
+    expect(await main(['--only', 'availability', '--summary', join(out, 'summary.md')], env({ ANTHROPIC_API_KEY: 'bad' }))).toBe(2);
+    expect(summaryOf()).toContain('Judge unavailable for 1 of 1');
   });
 
   it('pins a provider only when asked, and drops style checks for it', async () => {

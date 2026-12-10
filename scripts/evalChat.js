@@ -233,6 +233,10 @@ function renderSummary(run) {
       `served by ${servedBy.join(', ') || 'unknown'} · median ${run.medianS?.toFixed(1) ?? '?'} s · ` +
       `${run.judgeModel ? `judge ${run.judgeModel}` : 'no judge (rules only)'}`,
   );
+  if (run.judgeErrors) {
+    lines.push('');
+    lines.push(`**Judge unavailable for ${run.judgeErrors} of ${run.judgeCalls} rubric items**, which were graded by their rules alone: ${run.judgeErrorDetail}`);
+  }
   lines.push('');
   lines.push('| Item | Result | Failing checks | Known defects | Latency |');
   lines.push('| --- | --- | --- | --- | --- |');
@@ -287,6 +291,8 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     date: today.toISOString().slice(0, 10),
     results: [],
     calls: 0,
+    judgeCalls: 0,
+    judgeErrors: 0,
   };
   const finish = (code) => {
     const summary = renderSummary(run);
@@ -349,8 +355,14 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
       const { response, calls } = await runTurns(item, args.base, headers, pace);
       run.calls += calls;
       const checks = runChecks(item, response, { golden, today, pinnedProvider: args.provider ?? null });
-      if (item.judge && response.ok && !args.provider) {
-        if (judgeWith) checks.push(await judge(judgeWith.client, judgeWith.model, item, response.reply, today));
+      if (item.judge && response.ok && !args.provider && judgeWith) {
+        const verdict = await judge(judgeWith.client, judgeWith.model, item, response.reply, today);
+        run.judgeCalls += 1;
+        if (verdict.error) {
+          run.judgeErrors += 1;
+          run.judgeErrorDetail ??= verdict.detail;
+        }
+        checks.push(verdict);
       }
       // A judge that could not run says nothing about the reply.
       const graded = checks.filter((c) => !c.error);
@@ -369,7 +381,11 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   run.globalFixed = globalFixed(run.results, golden);
   run.fixedCount = run.results.reduce((n, r) => n + r.fixed.length, 0) + run.globalFixed.length;
   run.medianS = median(run.results.map((r) => r.response.latencyS).filter((x) => typeof x === 'number'));
-  return finish(run.failedItems.length ? 1 : 0);
+  if (run.failedItems.length) return finish(1);
+  // A configured judge that never answered (bad key, no credit) would otherwise
+  // let rubric items pass on their looser rules: a setup error, not a pass.
+  if (run.judgeCalls > 0 && run.judgeErrors === run.judgeCalls) return finish(2);
+  return finish(0);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

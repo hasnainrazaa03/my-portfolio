@@ -42,3 +42,6 @@ _roadmap/
 
 # Playwright: the Vercel preview bypass cookie (e2e/global-setup.ts)
 e2e/.auth/
+
+# npm run test:local reports, screenshots and the generated vercel dev config
+.local-test/

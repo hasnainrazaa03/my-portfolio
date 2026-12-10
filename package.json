@@ -16,6 +16,8 @@
     "test:e2e:ui": "playwright test --ui",
     "verify": "node scripts/verify.js",
     "review:ui": "node scripts/reviewUi.js",
+    "test:local": "node scripts/testLocal.js",
+    "serve:local": "node scripts/testLocal.js --serve",
     "eval:chat": "node scripts/evalChat.js",
     "eval:chat:smoke": "node scripts/evalChat.js --suite smoke",
     "check:bundle": "node scripts/checkBundleSize.js",

@@ -591,3 +591,25 @@ test.describe('hero viscous flow', () => {
     await expect(page.getByText('Something went wrong.')).toHaveCount(0);
   });
 });
+
+/**
+ * The security headers a real host sends, from vercel.json.
+ *
+ * `vite preview` applies none of them, so this runs only against a real host:
+ * the local copy of production (npm run test:local), a preview, production.
+ * `microphone=()` once blocked the chat's own voice input with no error a
+ * visitor could act on; the site itself must be allowed the microphone, and
+ * nothing else may be.
+ */
+test.describe('security headers', () => {
+  test.skip(!process.env.E2E_BASE_URL, 'vite preview applies no vercel.json headers');
+
+  test('allow the site its own microphone, and nothing more', async ({ request }) => {
+    const headers = (await request.get('/')).headers();
+    const policy = headers['permissions-policy'] ?? '';
+    expect(policy).toContain('microphone=(self)');
+    for (const feature of ['camera', 'geolocation', 'payment', 'usb']) expect(policy).toContain(`${feature}=()`);
+    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+  });
+});

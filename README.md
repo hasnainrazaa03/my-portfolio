@@ -265,6 +265,16 @@ Also note current Gemini models spend **thinking tokens from `maxOutputTokens`**
 not honoured on `gemini-flash-latest`. Hence the generous 1024 budget — at 320
 replies came back cut mid-word.
 
+Claude request shapes change between models too, and a rejected request does not
+show: the chain falls through to Gemini and the chat keeps answering.
+`tuningFor` in `api/_lib/llm.ts` sends each `ANTHROPIC_MODEL` the shape it
+accepts. Sonnet 5.5 turns thinking off with `between_tools` (it rejects
+`disabled`). Opus 5.5 and Fable can't turn it off, so they get room for it
+(4096 tokens). Haiku 5.5 and every 5.x model reject a temperature. A model the
+code doesn't recognise gets only what every model accepts.
+`src/__tests__/anthropicRequest.test.js` pins the request per model; add a new
+model there before configuring it.
+
 ### Asset pipeline (images)
 
 Every raster image in `public/` ships in two forms: the original `.png`/`.jpg`

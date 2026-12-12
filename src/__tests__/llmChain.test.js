@@ -64,11 +64,14 @@ describe('tuningFor', () => {
     expect(tuningFor('claude-haiku-4-5').thinking).toBe('omit');
   });
 
-  it('falls back to the safest shape for an unrecognised model', () => {
+  it('sends an unrecognised model only what every model accepts', () => {
+    // Not even temperature: Haiku 5.5 and newer reject it. anthropicRequest.test.js
+    // pins the request for every known model.
     expect(tuningFor('some-future-model')).toEqual({
       thinking: 'omit',
       effort: null,
-      temperature: 0.4,
+      temperature: null,
+      maxTokens: 4096,
     });
   });
 });

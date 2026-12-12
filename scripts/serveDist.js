@@ -2,19 +2,24 @@
 /**
  * serveDist.js — serve the built site the way Vercel does, for local full-stack tests.
  *
- *   node scripts/serveDist.js [--port 4174] [--dir dist]
+ *   node scripts/serveDist.js [--port 4174] [--dir dist] [--config vercel.json]
  *
  * `vite preview` answers every unknown path with index.html and a 200. Vercel
  * serves dist/404.html with a 404, and that difference once hid /resume and
  * /privacy 404ing in production for months. scripts/testLocal.js runs this
- * behind `vercel dev`, which adds vercel.json's redirects and headers and the
- * serverless functions, so the E2E checks that need a real host run locally too.
+ * behind `vercel dev`, which adds vercel.json's redirects and the serverless
+ * functions, so the E2E checks that need a real host run locally too.
  *
  * Lookup, as Vercel's cleanUrls does it: the exact file, then <path>.html, then
  * <path>/index.html. Anything else gets 404.html with status 404.
+ *
+ * Headers: `vercel dev` applies vercel.json's `headers` to function routes
+ * only, so pages behind it got no CSP, Permissions-Policy or frame rules, and
+ * a change that broke the CSP passed locally. This server applies those rules
+ * to every response itself, as Vercel does.
  */
 import { createServer } from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,7 +73,38 @@ export function resolveFile(root, pathname) {
   return candidates.find(isFile) ?? null;
 }
 
-export function createDistServer(root) {
+/**
+ * A vercel.json `source` as a RegExp. Supports what this repo's config uses:
+ * literal paths, `(.*)` and `:name` / `:name*` segments. Anything else throws,
+ * so a new pattern is noticed here instead of silently matching nothing.
+ */
+export function sourceToRegExp(source) {
+  let out = '';
+  for (const part of source.split(/(\(\.\*\)|:[A-Za-z_]\w*\*?)/)) {
+    if (!part) continue;
+    if (part === '(.*)') out += '(.*)';
+    else if (part.startsWith(':')) out += part.endsWith('*') ? '(.*)' : '([^/]+)';
+    else if (/[()[\]{}?+*|^$\\]/.test(part)) throw new Error(`serveDist cannot read the vercel.json source ${source}`);
+    else out += part.replace(/[.]/g, '\\.');
+  }
+  return new RegExp(`^${out}$`);
+}
+
+/** vercel.json `headers` rules as matchers. Later rules win on the same key, as on Vercel. */
+export function headerRules(config) {
+  return (config?.headers ?? []).map((rule) => ({ pattern: sourceToRegExp(rule.source), headers: rule.headers }));
+}
+
+/** The headers Vercel would add for `pathname`. */
+export function headersFor(rules, pathname) {
+  const out = {};
+  for (const rule of rules) {
+    if (rule.pattern.test(pathname)) for (const { key, value } of rule.headers) out[key] = value;
+  }
+  return out;
+}
+
+export function createDistServer(root, { rules = [] } = {}) {
   return createServer((req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' });
@@ -76,14 +112,16 @@ export function createDistServer(root) {
       return;
     }
     const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+    const extra = headersFor(rules, pathname);
     const found = resolveFile(root, pathname);
     const file = found ?? join(root, '404.html');
     if (!isFile(file)) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(404, { ...extra, 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not found');
       return;
     }
     res.writeHead(found ? 200 : 404, {
+      ...extra,
       'Content-Type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
       'Content-Length': statSync(file).size,
     });
@@ -93,10 +131,11 @@ export function createDistServer(root) {
 }
 
 function parseArgs(argv) {
-  const args = { port: Number(process.env.PORT) || 4174, dir: join(ROOT, 'dist') };
+  const args = { port: Number(process.env.PORT) || 4174, dir: join(ROOT, 'dist'), config: join(ROOT, 'vercel.json') };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--port') args.port = Number(argv[(i += 1)]);
     else if (argv[i] === '--dir') args.dir = resolve(argv[(i += 1)]);
+    else if (argv[i] === '--config') args.config = resolve(argv[(i += 1)]);
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   return args;
@@ -109,7 +148,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(2);
   }
   // `localhost`, as vite preview binds: vercel dev finds the dev server there.
-  createDistServer(args.dir).listen(args.port, 'localhost', () => {
+  const rules = headerRules(JSON.parse(readFileSync(args.config, 'utf8')));
+  createDistServer(args.dir, { rules }).listen(args.port, 'localhost', () => {
     console.log(`serving ${args.dir} on http://localhost:${args.port}`);
   });
 }

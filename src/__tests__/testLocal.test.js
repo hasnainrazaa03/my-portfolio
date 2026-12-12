@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resolveFile, createDistServer } from '../../scripts/serveDist.js';
+import { resolveFile, createDistServer, sourceToRegExp, headerRules, headersFor } from '../../scripts/serveDist.js';
 import {
   parseArgs,
   filled,
@@ -42,7 +42,13 @@ beforeAll(async () => {
   writeFileSync(join(root, 'projects', 'vimaan.html'), '<title>vimaan</title>');
   writeFileSync(join(root, 'docs', 'index.html'), '<title>docs</title>');
   writeFileSync(join(root, 'assets', 'app.js'), 'console.log(1)');
-  server = createDistServer(root);
+  const rules = headerRules({
+    headers: [
+      { source: '/(.*)', headers: [{ key: 'X-Frame-Options', value: 'DENY' }, { key: 'Cache-Control', value: 'default' }] },
+      { source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'immutable' }] },
+    ],
+  });
+  server = createDistServer(root, { rules });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   origin = `http://127.0.0.1:${server.address().port}`;
 });
@@ -100,6 +106,45 @@ describe('serveDist answers over HTTP', () => {
     const head = await fetch(`${origin}/resume`, { method: 'HEAD' });
     expect(head.status).toBe(200);
     expect(await head.text()).toBe('');
+  });
+});
+
+describe('serveDist sends vercel.json\'s headers, as Vercel does', () => {
+  // vercel dev applies them to function routes only; without this, pages had
+  // no CSP locally and a change that broke it passed.
+  it('on pages and on the 404', async () => {
+    expect((await fetch(`${origin}/resume`)).headers.get('x-frame-options')).toBe('DENY');
+    expect((await fetch(`${origin}/no-such-page`)).headers.get('x-frame-options')).toBe('DENY');
+  });
+
+  it('with a later matching rule winning on the same header', async () => {
+    expect((await fetch(`${origin}/assets/app.js`)).headers.get('cache-control')).toBe('immutable');
+    expect((await fetch(`${origin}/resume`)).headers.get('cache-control')).toBe('default');
+  });
+
+  it('converts the source patterns vercel.json uses', () => {
+    expect(sourceToRegExp('/(.*)').test('/anything/at/all')).toBe(true);
+    expect(sourceToRegExp('/sw.js').test('/sw.js')).toBe(true);
+    expect(sourceToRegExp('/sw.js').test('/swxjs')).toBe(false);
+    expect(sourceToRegExp('/fonts/(.*)').test('/fonts/inter.woff2')).toBe(true);
+    expect(sourceToRegExp('/fonts/(.*)').test('/other/inter.woff2')).toBe(false);
+    expect(sourceToRegExp('/projects/:slug').test('/projects/vimaan')).toBe(true);
+    expect(sourceToRegExp('/projects/:slug').test('/projects/a/b')).toBe(false);
+  });
+
+  it('refuses a pattern it cannot read, rather than matching nothing', () => {
+    expect(() => sourceToRegExp('/(a|b)')).toThrow(/cannot read/);
+  });
+
+  it('reads every rule in the real vercel.json, and gives pages the CSP and Permissions-Policy', () => {
+    const config = JSON.parse(readFileSync(join(__dirname, '..', '..', 'vercel.json'), 'utf8'));
+    const rules = headerRules(config);
+    expect(rules).toHaveLength(config.headers.length);
+    const home = headersFor(rules, '/');
+    expect(home['Content-Security-Policy']).toMatch(/default-src 'self'/);
+    expect(home).toHaveProperty('Permissions-Policy');
+    expect(home['X-Frame-Options']).toBe('DENY');
+    expect(headersFor(rules, '/fonts/inter.woff2')['Cache-Control']).toMatch(/immutable/);
   });
 });
 

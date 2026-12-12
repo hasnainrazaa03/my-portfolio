@@ -19,6 +19,7 @@
 
 import { PROJECTS } from '../../src/constants.js';
 import { projectPath } from '../../src/utils/slug.js';
+import { termPattern } from '../../src/utils/wordMatch.js';
 
 export interface SourceLink {
   /** DOM id of the section, e.g. `projects`, or `case-study:<slug>`. */
@@ -33,7 +34,12 @@ export interface SourceLink {
 }
 
 interface SectionRule extends SourceLink {
-  /** Lowercased substrings that indicate this section is relevant. */
+  /**
+   * Words and phrases that mark this section as relevant, matched as whole
+   * words (plural allowed; `stem*` for any word starting with the stem). As
+   * substrings, "intern" linked Experience for "international", "repo" linked
+   * GitHub for "report" and "won" linked Achievements for "won't".
+   */
   terms: readonly string[];
 }
 
@@ -50,37 +56,37 @@ const SECTIONS: readonly SectionRule[] = [
   {
     id: 'experience',
     label: 'Experience',
-    terms: ['experience', 'internship', 'intern', 'worked at', 'work at', 'deloitte', 'drdo', 'prana', 'antariksh', 'role', 'job'],
+    terms: ['experience*', 'internship', 'intern', 'worked at', 'work at', 'deloitte', 'drdo', 'prana', 'antariksh', 'role', 'job'],
   },
   {
     id: 'education',
     label: 'Education',
-    terms: ['education', 'degree', 'university', 'usc', 'rvce', 'gpa', 'master', 'msc', 'm.s.', 'bachelor', 'coursework', 'studying', 'study'],
+    terms: ['education', 'degree', 'universit*', 'usc', 'rvce', 'gpa', 'master', 'msc', 'm.s.', 'bachelor', 'coursework', 'studying', 'study'],
   },
   {
     id: 'skills',
     label: 'Skills',
-    terms: ['skill', 'tech stack', 'technolog', 'language', 'python', 'pytorch', 'tensorflow', 'react', 'node', 'matlab', 'c++', 'proficient'],
+    terms: ['skill', 'tech stack', 'technolog*', 'language', 'python', 'pytorch', 'tensorflow', 'react', 'node', 'matlab', 'c++', 'proficient'],
   },
   {
     id: 'achievements',
     label: 'Achievements',
-    terms: ['achievement', 'award', 'publication', 'published', 'paper', 'certification', 'hackathon', 'won'],
+    terms: ['achievement', 'award*', 'publication', 'published', 'paper', 'certification', 'hackathon', 'won'],
   },
   {
     id: 'github',
     label: 'GitHub',
-    terms: ['github', 'repository', 'repo', 'open source', 'commits', 'contribution'],
+    terms: ['github', 'repositor*', 'repo', 'open source', 'commit', 'contribution'],
   },
   {
     id: 'contact',
     label: 'Contact',
-    terms: ['contact', 'email', 'reach me', 'reach out', 'linkedin', 'hire', 'get in touch', 'available'],
+    terms: ['contact', 'email', 'reach me', 'reach out', 'linkedin', 'hire', 'hiring', 'get in touch', 'available'],
   },
   {
     id: 'about',
     label: 'About',
-    terms: ['about me', 'background', 'journey', 'aerospace', 'cfd', 'who i am', 'transition'],
+    terms: ['about me', 'background', 'journey', 'aerospace', 'cfd', 'who i am', 'transition*'],
   },
 ];
 
@@ -88,12 +94,11 @@ const SECTIONS: readonly SectionRule[] = [
 const REPLY_WEIGHT = 2;
 const QUESTION_WEIGHT = 1;
 
+const PATTERNS = new Map(SECTIONS.map((rule) => [rule.id, rule.terms.map(termPattern)]));
+
+/** How many of the section's terms appear, each counted once. */
 function scoreFor(rule: SectionRule, haystack: string): number {
-  let hits = 0;
-  for (const term of rule.terms) {
-    if (haystack.includes(term)) hits += 1;
-  }
-  return hits;
+  return (PATTERNS.get(rule.id) ?? []).filter((p) => p.test(haystack)).length;
 }
 
 /**

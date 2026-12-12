@@ -99,14 +99,15 @@ describe('fixed: current Claude models get a request they accept', () => {
   });
 });
 
-describe('known defect: canned fallback matches fragments of words (phase 2)', () => {
+// Fixed in phase 2: src/utils/wordMatch.ts; wordMatch.test.js covers the rest.
+describe('fixed: canned fallback matches whole words', () => {
   const greeting = getLocalResponse('hello');
 
-  it.fails('"internships" does not read as "hi"', () => {
+  it('"internships" does not read as "hi"', () => {
     expect(getLocalResponse('Are you looking for internships?')).not.toBe(greeting);
   });
 
-  it.fails('"availability" does not read as "ai"', () => {
+  it('"availability" does not read as "ai"', () => {
     expect(getLocalResponse('What is your availability?')).not.toMatch(/specialize in Machine Learning/);
   });
 });
@@ -142,8 +143,8 @@ describe('fixed: streaming keeps the model\'s own suggestions', () => {
   });
 });
 
-describe('known defect: source links match fragments of words (phase 2)', () => {
-  it.fails('"international" does not link the Experience section', () => {
+describe('fixed: source links match whole words', () => {
+  it('"international" does not link the Experience section', () => {
     const ids = deriveChatLinks('Tell me about your international background.', 'I grew up in Lucknow, India.').map((l) => l.id);
     expect(ids).not.toContain('experience');
   });

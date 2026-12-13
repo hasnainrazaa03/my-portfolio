@@ -1,4 +1,5 @@
 import { PERSONAL_INFO, PROJECTS, SKILLS, EXPERIENCE, EDUCATION } from '../constants';
+import { mentions } from '../utils/wordMatch';
 
 /**
  * Chat client.
@@ -203,16 +204,19 @@ export const getChatResponse = async (
   }
 };
 
+/**
+ * The canned reply when the API cannot answer. Keywords match whole words
+ * (src/utils/wordMatch.ts): as substrings, "internships" read as "hi",
+ * "email" and "availability" as "ai", "research" as "reach", "network" as
+ * "work" and "I'd like to know" as a question about hobbies. Topics are
+ * checked before greetings, so "Hi, what have you built?" is answered.
+ */
 export const getLocalResponse = (input: string): string => {
   const lower = input.toLowerCase();
-
-  // Greetings
-  if (lower.match(/hello|hi|hey|greetings|howdy/)) {
-    return "Hey there! I'm Hasnain — glad you stopped by. Feel free to ask about my 💻 projects, 🛠️ skills, 💼 experience, or 🎓 education.";
-  }
+  const says = (...terms: string[]) => mentions(lower, terms);
 
   // Projects
-  if (lower.includes('project')) {
+  if (says('project')) {
     if (PROJECTS && PROJECTS.length > 0) {
       const projectNames = PROJECTS.slice(0, 3).map((p) => p.title).join(', ');
       return `🚀 I've built several projects including ${projectNames}. Want details on any of them? 🎯`;
@@ -221,7 +225,7 @@ export const getLocalResponse = (input: string): string => {
   }
 
   // Skills & Technology
-  if (lower.includes('skill') || lower.includes('technolog')) {
+  if (says('skill', 'technolog*', 'tech stack')) {
     if (SKILLS && SKILLS.length > 0) {
       const skillCategories = SKILLS.map((s) => s.category).join(', ');
       return `⚡ My key skill areas are: ${skillCategories}. I'm strongest in Machine Learning 🤖 and Backend Development 🛠️. Want specifics? 🎯`;
@@ -230,7 +234,7 @@ export const getLocalResponse = (input: string): string => {
   }
 
   // Experience
-  if (lower.includes('experience') || lower.includes('work')) {
+  if (says('experience*', 'work', 'worked', 'working')) {
     if (EXPERIENCE && EXPERIENCE.length > 0) {
       const companies = EXPERIENCE.map((e) => e.company).join(', ');
       return `💼 I've worked at ${companies}. Ask about any specific role or what I achieved there! 🏢`;
@@ -239,7 +243,7 @@ export const getLocalResponse = (input: string): string => {
   }
 
   // Education
-  if (lower.includes('education') || lower.includes('degree') || lower.includes('university')) {
+  if (says('education', 'degree', 'universit*')) {
     if (EDUCATION && EDUCATION.length > 0) {
       const school = EDUCATION[0].school;
       const gpa = EDUCATION[0].gpa;
@@ -249,44 +253,49 @@ export const getLocalResponse = (input: string): string => {
   }
 
   // Contact
-  if (lower.includes('contact') || lower.includes('email') || lower.includes('reach')) {
+  if (says('contact', 'email', 'e-mail', 'reach', 'reaching')) {
     const email = PERSONAL_INFO?.email || 'my email';
     return `📧 Best way to reach me is ${email}. I'm always open to interesting opportunities! 💬 You can also find me on 🐙 GitHub or 💼 LinkedIn.`;
   }
 
   // Timeline / Journey
-  if (lower.includes('journey') || lower.includes('path') || lower.includes('career')) {
+  if (says('journey', 'path', 'career')) {
     return `🚀 My journey: Started in Aerospace Engineering 🛸 → Transitioned to AI/ML 🤖 → Now building production systems at USC 🎓. Quite the flight path! ✈️`;
   }
 
   // About / Bio
-  if (lower.includes('who') || lower.includes('about') || lower.includes('background')) {
+  if (says('who', 'about', 'background')) {
     return `I'm an Aerospace-turned-AI/ML engineer who loves building intelligent systems 🧠. Currently pursuing my MSCS at USC and exploring cutting-edge tech. 💡 Ask me about my projects, skills, or experience!`;
   }
 
   // AI/ML specific
-  if (lower.includes('ai') || lower.includes('machine learning') || lower.includes('deep learning')) {
+  if (says('ai', 'machine learning', 'deep learning')) {
     return `🧠 I specialize in Machine Learning and Deep Learning! I've worked on Brain Tumor Segmentation 🏥, Computer Vision 👁️, and NLP with transformers 📝. What aspect interests you? 🎯`;
   }
 
   // Aerospace
-  if (lower.includes('aerospace') || lower.includes('cfd') || lower.includes('aerodynamic')) {
+  if (says('aerospace', 'cfd', 'aerodynamic*')) {
     return `🛸 I have an Aerospace Engineering background! I've worked on CFD simulations ⚙️, aerodynamic analysis 🌬️, and store separation dynamics 🚀 — and I love bridging aerospace with AI! 🤖`;
   }
 
   // Programming languages
-  if (lower.includes('python') || lower.includes('java') || lower.includes('cpp') || lower.includes('c++')) {
+  if (says('python', 'java', 'javascript', 'cpp', 'c++')) {
     return `💻 I'm proficient in multiple languages — Python 🐍 is my go-to (Expert), plus C++ ⚙️, Java, and JavaScript for web work. Ask about specific projects! 🚀`;
   }
 
   // React / Frontend
-  if (lower.includes('react') || lower.includes('frontend') || lower.includes('web')) {
+  if (says('react', 'frontend', 'front-end', 'web*')) {
     return `⚛️ I build modern web apps with React! 🚀 Experienced with Tailwind CSS 🎨, Framer Motion ✨, and state management. This portfolio itself is React 19! 💻`;
   }
 
   // Hasnain's personality
-  if (lower.includes('personality') || lower.includes('hobby') || lower.includes('like')) {
+  if (says('personality', 'hobby', 'hobbies', 'free time', 'for fun', 'like to do')) {
     return `🎯 Beyond coding I love: 🍳 Cooking Indian cuisine, 🏋️ Gym workouts, ✈️ Flight simulation (X-Plane), and 📊 Tracking personal finances. I'm detail-oriented and endlessly curious! 🧠`;
+  }
+
+  // Greetings, after the topics: "Hi, what have you built?" is a question.
+  if (says('hello', 'hi', 'hey', 'hiya', 'greetings', 'howdy')) {
+    return "Hey there! I'm Hasnain — glad you stopped by. Feel free to ask about my 💻 projects, 🛠️ skills, 💼 experience, or 🎓 education.";
   }
 
   // Default fallback

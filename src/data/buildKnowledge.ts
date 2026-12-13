@@ -51,6 +51,9 @@ export function buildKnowledgeBlock({
   lines.push('=== ABOUT ME ===');
   lines.push(`Name: ${personalInfo.name}`);
   lines.push(`Role: ${roleLine}`);
+  lines.push(`Location: ${personalInfo.location}`);
+  lines.push(`Availability: open to ${personalInfo.availability}`);
+  lines.push(`Contact: ${personalInfo.email}; résumé at https://hasnainrazaa.vercel.app/resume`);
   // Background + Passion are stable positioning statements, not per-update facts.
   lines.push('Background: Aerospace Engineer → AI/ML Engineer');
   lines.push('Passion: Building production AI systems, NLP, computer vision, full-stack systems');

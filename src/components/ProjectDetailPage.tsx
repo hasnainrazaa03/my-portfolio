@@ -7,6 +7,7 @@ import LazyImage from './ui/LazyImage';
 import NotFoundPage from './NotFoundPage';
 import ArchitectureFlow from './ArchitectureFlow';
 import { ARCHITECTURES } from '../data/architectures';
+import { caseStudyText } from '../data/caseStudies';
 import LiftCurveExplorer from './LiftCurveExplorer';
 import type { Project } from '../types/content';
 
@@ -108,7 +109,7 @@ const ProjectDetailPage = ({ slug }: ProjectDetailPageProps) => {
             Overview
           </h2>
           <p className="leading-relaxed whitespace-pre-line">
-            {project.longDescription || project.description}
+            {caseStudyText(project)}
           </p>
         </section>
 

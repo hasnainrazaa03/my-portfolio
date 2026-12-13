@@ -1,6 +1,7 @@
 import { PROJECTS, PERSONAL_INFO, EDUCATION, EXPERIENCE } from '../constants';
 import type { Project } from '../types/content';
 import { projectPath, toSlug } from './slug';
+import { caseStudyText } from '../data/caseStudies';
 
 /**
  * routeMeta.ts — the <head> each stand-alone route deserves.
@@ -71,7 +72,7 @@ export function projectStructuredData(p: Project, origin = SITE_ORIGIN): Record<
     name: p.title,
     headline: p.title,
     description: p.description,
-    abstract: p.longDescription,
+    abstract: caseStudyText(p),
     url,
     mainEntityOfPage: url,
     genre: p.category,

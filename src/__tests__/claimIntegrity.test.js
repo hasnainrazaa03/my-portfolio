@@ -16,9 +16,9 @@ import { resolve } from 'node:path';
 import { PROHIBITED_CLAIMS } from '../data/claimRules';
 import { extractPdfText } from '../../scripts/extractPdfText.js';
 
-// The diagrams live in their own module (kept out of the entry bundle), and
-// make claims just as the project copy does.
-const constantsSrc = ['src/constants.ts', 'src/data/architectures.ts']
+// The diagrams and the case-study prose live in their own modules (kept out
+// of the entry bundle), and make claims just as the project copy does.
+const constantsSrc = ['src/constants.ts', 'src/data/architectures.ts', 'src/data/caseStudies.ts']
   .map((f) => readFileSync(resolve(process.cwd(), f), 'utf8'))
   .join('\n');
 const pdfText = extractPdfText(resolve(process.cwd(), 'public/resume.pdf'));

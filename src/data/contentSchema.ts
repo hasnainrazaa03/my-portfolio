@@ -62,6 +62,8 @@ export const PersonalInfoSchema = z.object({
   bioHeadline: z.string().min(1),
   bioStory: z.string().min(1),
   email: z.email(),
+  availability: z.string().min(1),
+  location: z.string().min(1),
   socials: z.object({
     github: z.url(),
     linkedin: z.url(),
@@ -156,7 +158,6 @@ export const ProjectSchema = z.object({
   category: z.enum(['AI/ML', 'Aerospace', 'Full-Stack Web']),
   status: z.string().min(1),
   description: z.string().min(1),
-  longDescription: z.string().min(1),
   images: z.array(assetRef).min(1),
   techStack: z.array(z.string().min(1)).min(1),
   links: z.object({

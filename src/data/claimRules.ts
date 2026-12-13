@@ -57,32 +57,71 @@ export const PROHIBITED_CLAIMS: readonly ClaimRule[] = [
     reason: 'the detector service ran in staging',
     instead: '"served from a containerized FastAPI microservice" (staging)',
   },
-  // ── Project Vimaan (VIMAAN_MASTER.md, "Verb and claim constraints") ──────
+  // ── Project Vimaan (VIMAAN_MASTER.md 2026-12-11, 24.7 "Claims that must never appear") ──
   {
-    pattern: /inter-?process communication/i,
+    pattern: /thread-safe (worker )?queue|\b(runs|running) in-process\b/i,
     reason:
-      "Vimaan's hand-off is a daemon worker thread and a queue.Queue inside ONE process; the site said inter-process for months",
-    instead: '"a worker thread hands each command to the simulator\'s main thread through a thread-safe queue"',
+      'since October 2026 the voice pipeline runs in a separate worker process; the in-process worker thread was starved by X-Plane holding the GIL',
+    instead: '"a separate voice-worker process that talks to the plugin over JSON lines"',
   },
   {
     pattern: /\bUDP\b/i,
-    reason: 'the master rules UDP out: no Vimaan component communicates over UDP',
-    instead: 'describe the in-process worker-thread queue',
+    reason: 'the master rules UDP out: the worker uses JSON lines over stdin/stdout',
+    instead: 'describe the JSON-lines link between the plugin and the voice-worker process',
+  },
+  {
+    pattern: /ONNX[^.]{0,60}\b(in production|for inference|as the runtime|by default)\b|exported (it )?to ONNX Runtime for inference/i,
+    reason: 'the shipped default is dynamic int8 PyTorch; ONNX Runtime is an available backend (2.9 ms), not the one in use',
+    instead: '"served as dynamic int8, with an ONNX Runtime backend available"',
   },
   {
     pattern: /INT8[^.]{0,80}\b(faster|speed-?ups?|lower latency|efficient (offline )?inference)\b/i,
-    reason: 'dynamic INT8 was measured for memory, not speed; the speed came from the parity-verified ONNX export',
-    instead: '"INT8 quantization to cut the memory footprint, and an ONNX Runtime export for inference"',
+    reason: 'INT8 was 1.23x slower in August and is faster only on the current measurement; a speed claim needs that measurement beside it',
+    instead: '"served as dynamic int8 at about 5 ms per command"',
   },
   {
-    pattern: /\b89,?000\b/i,
-    reason: 'the pre-v11 training set, which included word-form augmentation later removed; v11 is 69,918 rows',
-    instead: '"a 69,918-row training set"',
+    pattern: /\b(89,?000|69,?918|70,000)\b|\b17 intents?\b|\b98\.8\d?\s?%/i,
+    reason: 'August (v11) figures, superseded by v28: 159,720 generated rows, 40 intents, 99.97% on held-out phrasings',
+    instead: '"about 160,000 generated commands across 40 intents"',
+  },
+  {
+    pattern: /99\.97\s?%[^.]{0,40}\b(voice|speech)\b/i,
+    reason: 'the 99.97% is generated text on held-out phrasings, not voice; voice figures are separate (0 wrong of 118, 1.1% on controllers)',
+    instead: '"99.97% intent accuracy on held-out phrasings" and the voice figures separately',
   },
   {
     pattern: /\b(sub-?\s?500\s?ms|under 500\s?ms)\b/i,
-    reason: 'the microphone-to-command path has never been measured end to end',
-    instead: 'describe the architecture, not a latency',
+    reason: 'the measured figure is a 330 ms median from end of speech to action; a round bound hides the tail',
+    instead: '"330 ms median from end of speech to action"',
+  },
+  // ── Deloitte (DELOITTE_MASTER.md, Appendix A) ───────────────────────────
+  {
+    pattern: /\bRLHF\b|LLM training datasets?/i,
+    reason: 'the work used a vendor LLM through its API; nothing was trained or fine-tuned',
+    instead: '"few-shot prompting refined through a human-labelled evaluation loop (92% agreement)"',
+  },
+  // ── Prana.ai (PRANA_MASTER.md, Appendices A-C) ───────────────────────────
+  {
+    pattern: /pre-?seed|\$\s?50,?000|\bclinical viability\b/i,
+    reason: 'company funding is unverified, and the work was research-grade, never clinically deployed',
+    instead: 'describe the models and the data pipeline',
+  },
+  {
+    pattern: /\b5M\+?\s*(MRI\/CT\s*)?volumes\b|image clarity/i,
+    reason: '5M+ counts images, not volumes; the super-resolution gain is SSIM over trilinear interpolation',
+    instead: '"5M+ MRI/CT images"; "SSIM ~35% over trilinear interpolation"',
+  },
+  // ── Team Antariksh (ANTARIKSH_MASTER.md 18.6 "Never say") ────────────────
+  {
+    pattern: /(flight|dynamic) telemetry|telemetry (data )?during|launched (the )?(satellite|CubeSat)/i,
+    reason: 'his roles were Structures, Aerodynamics, Sponsorship and Project Manager; no sensor or telemetry work, and every launch came after his tenure ended in July 2022',
+    instead: '"Project Manager through the design and foundation phase; RVSAT-1 later flew on PSLV-C60"',
+  },
+  // ── DRDO (DRDO_MASTER.md 1.3-1.4; nothing supports a hand-written solver) ──
+  {
+    pattern: /\bUDF\b|user-defined function|gravity-driven|subsonic conditions/i,
+    reason: 'the study automated Fluent through PyFluent with coupled 6-DOF motion at transonic conditions; no hand-written solver or UDF is recorded',
+    instead: '"transient 6-DOF simulations automated with PyFluent"',
   },
   // ── Orbit Expense Tracker, formerly USC Ledger (ORBIT_EXPENSE_TRACKER_MASTER.md; code wins over README)
   {

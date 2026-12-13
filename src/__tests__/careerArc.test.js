@@ -88,7 +88,7 @@ describe('axis', () => {
 describe('accessible descriptions', () => {
   it('say who, what, which field and when, in words', () => {
     expect(describeRow(row('Prana.ai'))).toBe(
-      'Prana.ai, Founding Engineer. AI / ML. Sep 2019 to Dec 2021, 2 yr 4 mo.',
+      'Prana.ai, Founding Engineer (Part-time). AI / ML. Sep 2019 to Dec 2021, 2 yr 4 mo.',
     );
     expect(describeRow(row('PeakRoutine'))).toMatch(/Mar 2026 to Present, 7 mo so far\.$/);
   });

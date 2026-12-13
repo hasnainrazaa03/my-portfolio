@@ -452,10 +452,10 @@ test.describe('case study architecture', () => {
   test('Vimaan explains how it works, with its guards visible', async ({ page }) => {
     await page.goto('/projects/project-vimaan');
     await expect(page.getByRole('heading', { level: 2, name: /how it works/i })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Worker thread' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'X-Plane main thread' })).toBeVisible();
-    await expect(page.getByText(/queue\.Queue/)).toBeVisible();
-    await expect(page.getByText('Rejected with a spoken error')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Voice-worker process' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'X-Plane plugin, main thread' })).toBeVisible();
+    await expect(page.getByText(/JSON lines over stdin and stdout/)).toBeVisible();
+    await expect(page.getByText('"Say the whole number"')).toBeVisible();
   });
 
   test('projects without a diagram do not render an empty section', async ({ page }) => {
@@ -473,7 +473,8 @@ test.describe('case study architecture', () => {
     await page.goto('/projects/orbit-expense-tracker');
     await expect(page.getByRole('region', { name: 'Express API' })).toBeVisible();
     await expect(page.getByText(/Queued in IndexedDB/)).toBeVisible();
-    await expect(page.getByRole('link', { name: /live demo/i })).toHaveCount(0);
+    // The deployment is back (it returned 404 from 2026-09-14).
+    await expect(page.getByRole('link', { name: /live demo/i })).toHaveAttribute('href', 'https://www.orbitexpense.me/');
   });
 });
 

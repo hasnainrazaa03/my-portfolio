@@ -62,8 +62,10 @@ describe('the prompt harness', () => {
   });
 });
 
-describe('known defect: recruiter facts missing from the prompt (phase 2)', () => {
-  it.fails('every persona prompt states availability and how to reach me', async () => {
+// Fixed in phase 2: buildKnowledge.ts states location, availability and
+// contact from PERSONAL_INFO, for every persona.
+describe('fixed: recruiter facts are in every persona prompt', () => {
+  it('every persona prompt states availability and how to reach me', async () => {
     for (const persona of PERSONAS) {
       const prompt = await systemPromptFor(persona);
       expect(prompt, persona).toMatch(/@usc\.edu|\/resume/);
@@ -71,7 +73,7 @@ describe('known defect: recruiter facts missing from the prompt (phase 2)', () =
     }
   });
 
-  it.fails('no persona prompt offers a date that has already passed', async () => {
+  it('no persona prompt offers a date that has already passed', async () => {
     for (const persona of PERSONAS) {
       expect(pastAvailability(await systemPromptFor(persona), new Date()), persona).toEqual([]);
     }

@@ -28,7 +28,7 @@ describe('CareerArc', () => {
     for (const e of EXPERIENCE) {
       expect(screen.getByRole('button', { name: new RegExp(`^${e.company.replace(/[.()]/g, '\\$&')}, `) })).toBeInTheDocument();
     }
-    expect(screen.getByRole('button', { name: /^Prana\.ai, Founding Engineer\. AI \/ ML\. Sep 2019 to Dec 2021/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Prana\.ai, Founding Engineer \(Part-time\)\. AI \/ ML\. Sep 2019 to Dec 2021/ })).toBeInTheDocument();
   });
 
   it('shows the same detail on keyboard focus as on hover', () => {

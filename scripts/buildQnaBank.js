@@ -28,6 +28,7 @@
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { publishableMasters } from './masterFiles.js';
 import { homedir } from 'node:os';
 
 const DEFAULT_MASTERS = join(homedir(), 'Desktop', 'Resumes', 'masters');
@@ -139,10 +140,10 @@ function main() {
   }
 
   const entries = [];
-  const files = readdirSync(dir).filter((f) => /_MASTER\.md$/.test(f)).sort();
-  for (const f of files) {
-    const name = f.replace(/_MASTER\.md$/, '');
-    const safe = selectSafe(extractPairs(readFileSync(join(dir, f), 'utf8')));
+  // Reference-only masters never feed the Q&A search: see scripts/masterFiles.js.
+  for (const { file, text } of publishableMasters(dir)) {
+    const name = file.replace(/_MASTER\.md$/, '');
+    const safe = selectSafe(extractPairs(text));
     // Prefer the shortest complete answers: they read best in a chat bubble
     // and cost the least on a corpus that loads in the browser.
     safe.sort((a, b) => a.a.length - b.a.length);

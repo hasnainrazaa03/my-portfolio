@@ -59,8 +59,9 @@ describe('Orbit Expense Tracker diagram and copy', () => {
     expect(last.passes).toMatch(/integer cents/);
   });
 
-  it('carries no live link while the deployment is down', () => {
-    expect(project.links.demo).toBeNull();
+  it('links to the live deployment, which is back up', () => {
+    // It returned 404 from 2026-09-14; the Vercel URL now redirects here.
+    expect(project.links.demo).toBe('https://www.orbitexpense.me/');
   });
 });
 

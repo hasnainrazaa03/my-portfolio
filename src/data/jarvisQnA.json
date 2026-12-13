@@ -6,15 +6,15 @@
     },
     {
       "q": "What is PeakRoutine?",
-      "a": "PeakRoutine is an AI health and wellness platform I work on as a Software Engineer, from March 2026. I built the LLM layer — natural-language meal logging, vision-based photo recognition, and six coaching personas grounded in each user's own data rather than generic advice. Underneath it I designed 7 acute pattern detectors and 8 chronic risk-trajectory models that score against rolling per-user baselines instead of population thresholds, flagging deviations with Z-score anomaly and CUSUM change-point detection. Feeding those is a 7-provider wearable ingestion platform with Svix HMAC-verified webhooks, event deduplication and idempotent upserts. I also owned the Android bring-up to Health Connect and Samsung Health. It reached #4 Product of the Day on Product Hunt."
+      "a": "PeakRoutine is an AI health and wellness platform I work on as a Software Engineer, from March 2026. I built the LLM layer — natural-language meal logging, vision-based photo recognition, and six coaching personas grounded in each user's own data rather than generic advice. Underneath it I designed 7 acute pattern detectors and 8 chronic risk-trajectory models that score against rolling per-user baselines instead of population thresholds, flagging deviations with Z-score anomaly and CUSUM change-point detection. To feed those I built and validated a 7-provider wearable ingestion platform with Svix HMAC-verified webhooks, event deduplication and idempotent upserts. I also owned the Android bring-up to Health Connect and Samsung Health. It reached #4 Product of the Day on Product Hunt."
     },
     {
       "q": "What is your most recent work?",
-      "a": "Two things run most recently. PeakRoutine, an AI health platform where I own the LLM layer and the per-user baseline analytics, has been ongoing since March 2026 and hit #4 Product of the Day on Product Hunt. Before that I spent summer 2026 at Sunbase Data as an AI Software Engineer Intern, working on YOLO11 roof-damage detection and a LangChain RAG sales agent."
+      "a": "Most recently I shipped Project Vimaan v0.2.0 in December 2026, an offline voice copilot for X-Plane 12. Since March 2026 I've also worked on PeakRoutine, an AI health platform where I own the LLM layer and the per-user baseline analytics; it hit #4 Product of the Day on Product Hunt. Over summer 2026 I was an AI Software Engineer Intern at Sunbase Data, working on YOLO11 roof-damage detection and a LangChain RAG sales agent."
     },
     {
       "q": "Tell me about yourself",
-      "a": "I'm Mohammad Hasnain Raza, currently pursuing my MS in Computer Science at USC with a 3.67 GPA. My background is a mix of systems engineering, AI, and aerospace. I enjoy building end-to-end systems — whether that's a financial platform with concurrency control, a medical image segmentation model, or a voice-controlled NLU pipeline integrated into a flight simulator. I care a lot about correctness, performance, and clean system design."
+      "a": "I'm Mohammad Hasnain Raza, an M.S. Computer Science student at USC with a 3.67 GPA, and an aerospace engineer by training. I build end-to-end systems: an offline voice copilot for a flight simulator, the LLM layer and analytics of an AI health platform, and medical-imaging models before that. I care a lot about correctness, measurement and clean system design."
     },
     {
       "q": "What is Orbit Expense Tracker?",
@@ -30,11 +30,11 @@
     },
     {
       "q": "What is Project Vimaan?",
-      "a": "Project Vimaan is an AI voice-command NLU system integrated with the X-Plane flight simulator. I built a data-generation pipeline in Python that produced structured, labeled voice-command datasets using schema-driven generation and AI-based paraphrasing. I fine-tuned a DistilBERT-based joint intent-and-slot model and integrated it into the simulator using thread-safe communication and text-to-speech feedback. The goal was to create a hands-free, real-time co-pilot interface."
+      "a": "Project Vimaan is an offline voice copilot for X-Plane 12. I speak a command, Vosk recognizes it offline, a DistilBERT model with joint intent and slot heads works out what I meant, and deterministic safety rules decide whether to act; after acting it checks the simulator about a second later and says so if the value did not take. v0.2.0 shipped in December 2026, with 0 wrong actions on 118 of my own recordings."
     },
     {
       "q": "How did you design the data pipeline for Project Vimaan?",
-      "a": "I designed a schema-driven generation framework where command structures were defined first, and variations were generated programmatically. I used transformer-based models for semantic paraphrasing to increase diversity while preserving label consistency. This allowed me to scale the dataset without manual annotation bottlenecks."
+      "a": "One command table generates everything: about 160,000 training commands, the speech grammars and the plugin's dispatch map, so they can't drift apart. An audit of my own harness once found 84.9% train/test leakage; later I moved from holding out rows to holding out whole phrasing templates, so the test measures phrasings the model never saw. On those it scores 99.97% intent accuracy, which is generated text, not voice accuracy."
     },
     {
       "q": "Tell me about your Brain Tumor Segmentation project",
@@ -42,11 +42,11 @@
     },
     {
       "q": "What was your work at Prana.ai?",
-      "a": "At Prana.ai, I built end-to-end machine learning pipelines for processing large-scale MRI and CT datasets. This included normalization, patch extraction, data balancing, and augmentation. I implemented a depthwise separable CNN for real-time 3D segmentation and also worked on SO(3)-equivariant CNN-based super-resolution techniques to improve image clarity. It was a strong blend of deep learning architecture design and production-level pipeline engineering."
+      "a": "At Prana.ai I was a part-time Founding Engineer, one of four core engineers, working on 3D medical imaging. I built the training-data pipeline over 5M+ MRI/CT images from partner hospitals, trained depthwise-separable 3D CNNs for tumor segmentation at under 0.8 s per volume on GPU, and built SO(3)-equivariant super-resolution with e3nn that lifted SSIM about 35% over trilinear interpolation. It was research-grade work, not a clinical deployment."
     },
     {
       "q": "Tell me about your experience at Deloitte",
-      "a": "At Deloitte, I developed a Pega PRPC-based SaaS system that automated enterprise workflows across multiple countries. I designed REST API orchestration layers integrating downstream services and improved throughput significantly. I also validated performance improvements using statistical hypothesis testing and worked on LLM prompt engineering with RLHF feedback loops to improve enterprise model alignment. It was a mix of backend engineering, analytics, and applied AI."
+      "a": "At Deloitte I was a Technology Analyst for a Fortune 500 consumer-goods client. I automated customer onboarding in Pega PRPC from 16 days to 2.5 across 35+ countries, designed the REST orchestration into Informatica MDM and SAP, and validated the latency gain with a Welch t-test (p = 0.003). I also built a few-shot LLM classifier that routes intake requests at 92% agreement with human annotators."
     },
     {
       "q": "How did you validate performance improvements at Deloitte?",
@@ -54,7 +54,7 @@
     },
     {
       "q": "Tell me about your work at DRDO",
-      "a": "At DRDO, I worked on store separation dynamics from a weapons bay cavity. I coded a C-based 6-DOF solver as a user-defined function in ANSYS Fluent to simulate gravity-driven separation trajectories. I automated transient CFD simulations using PyFluent with a k-ω SST turbulence model on overset meshes. I also built MATLAB scripts to process large-scale simulation outputs and generate trajectory visualizations for validation."
+      "a": "At DRDO I led a four-person team studying store separation from a weapons-bay cavity. I automated about 200 transient CFD cases in ANSYS Fluent through PyFluent, with k-ω SST turbulence, overset meshes and coupled six-degree-of-freedom motion, running overnight on an HPC cluster, then analysed the 1.2 TB+ of output with regression in Python and MATLAB. The work is classified, so I can talk about methods but not configurations or results."
     },
     {
       "q": "Why did you use the k-omega SST model in your CFD work?",
@@ -66,11 +66,11 @@
     },
     {
       "q": "What is Team Antariksh?",
-      "a": "Team Antariksh was one of the most formative leadership experiences for me. I worked on the RVSAT-1 2U CubeSat project, which was eventually launched onboard ISRO's PSLV C-60. I contributed to CAD design and simulation, and later led a large team overseeing sponsorship, outreach, and execution. It taught me systems thinking beyond software — hardware constraints, budgeting, and coordination across disciplines."
+      "a": "Team Antariksh is RV College of Engineering's 100+ member multidisciplinary student space team. Over four years I moved from the satellite's structures subsystem to the rocket's aerodynamics, then led sponsorship and procurement, and finally served as Project Manager for both programmes through their design phase. The RVSAT-1 CubeSat later flew on ISRO's PSLV-C60 in December 2024, built by later cohorts on the foundation my batch laid."
     },
     {
       "q": "What programming languages are you strongest in?",
-      "a": "Python is my strongest language, especially for ML, data engineering, and automation. For backend systems, I use JavaScript and TypeScript extensively. I also have experience with C and C++ from simulation and systems-level work."
+      "a": "Python is my strongest language, especially for ML, data engineering, and automation. For backend systems, I use JavaScript and TypeScript extensively. I also know C and C++, from coursework and systems-level work."
     },
     {
       "q": "What databases have you worked with?",
@@ -94,7 +94,7 @@
     },
     {
       "q": "How did you handle floating-point precision issues in financial calculations?",
-      "a": "JavaScript floating-point arithmetic can introduce subtle rounding errors, which is unacceptable in financial systems. I implemented controlled arithmetic with epsilon-aware rounding and avoided unsafe cumulative operations. I treated financial values as precision-critical data rather than casual numeric variables."
+      "a": "By not storing money as floating point at all. Orbit keeps every amount as integer cents, migrated existing records from floating-point dollars with an idempotent pipeline, and splits hand out leftover cents so an installment plan always adds back up. Rounding happens only at display, with an epsilon-aware step."
     },
     {
       "q": "What would you improve in Orbit if you scaled it to thousands of users?",
@@ -102,19 +102,19 @@
     },
     {
       "q": "Why did you use DistilBERT for Project Vimaan?",
-      "a": "Since the system is intended for near real-time use inside a flight simulator, inference latency matters. DistilBERT provides a good balance between performance and model size. It’s lighter than full BERT while still strong enough for joint intent-and-slot tasks."
+      "a": "Size and latency: it runs on CPU beside the simulator. As shipped, the int8 model infers in about 5 ms, a small slice of the 330 ms median from end of speech to action, and it is strong enough for joint intent-and-slot tagging over 40 intents and 34 slot types."
     },
     {
       "q": "What makes joint intent-and-slot extraction important for voice systems?",
       "a": "Intent alone isn't enough. For example, “Set heading to 270” requires both recognizing the action and extracting the numerical parameter. A joint model ensures contextual consistency between the command type and its parameters."
     },
     {
-      "q": "How did you ensure thread safety in the X-Plane integration?",
-      "a": "The simulator runs on its own execution loop, so blocking calls could degrade simulation performance. I designed the integration layer using thread-safe communication to separate NLU processing from the simulator loop. That way, inference and TTS feedback don't interfere with flight physics."
+      "q": "How did you keep the voice pipeline from stalling X-Plane?",
+      "a": "My first design ran speech on a worker thread inside the plugin. It passed every unit test, but inside X-Plane the simulator holds Python's GIL every frame and starved that thread of audio. So the whole voice pipeline now runs in a separate worker process that talks to the plugin over JSON lines, and the plugin spends under half a millisecond a frame on it."
     },
     {
       "q": "What are the limitations of Project Vimaan right now?",
-      "a": "It's domain-specific and structured around predefined aviation command schemas. Expanding to open-ended dialogue would require a different architecture and much larger training diversity."
+      "a": "It is built around a fixed aviation command set, so open-ended dialogue would need a different design. Only one real speaker, me, has recorded cockpit commands; other voices are measured on air traffic controller speech and synthetic voices. And it is a simulation tool, not certified avionics."
     },
     {
       "q": "Why explore Vision Transformers for medical image segmentation?",
@@ -137,8 +137,8 @@
       "a": "Medical scans can appear in varying orientations. Rotation-equivariant architectures preserve geometric consistency under transformations, which can improve robustness without relying entirely on data augmentation."
     },
     {
-      "q": "What did you learn about deploying ML systems from Prana.ai?",
-      "a": "Model accuracy alone isn't enough. Inference speed, reproducibility, monitoring, and containerized deployment pipelines are equally critical if the system is meant for real-world usage."
+      "q": "What did you learn about ML systems from Prana.ai?",
+      "a": "That the data pipeline and the inference budget matter as much as the architecture. Volumes too large for GPU memory forced patch-based training and class-balanced sampling, and segmentation had to fit in under a second per volume, which is why I moved to depthwise-separable convolutions."
     },
     {
       "q": "What was the most technically interesting part of your Deloitte work?",
@@ -149,8 +149,8 @@
       "a": "Processing time distributions didn't guarantee equal variances. Welch's t-test is more robust under unequal variance assumptions, which made it the correct statistical choice for validating performance changes."
     },
     {
-      "q": "What did RLHF add to enterprise LLM workflows?",
-      "a": "It allowed iterative refinement based on human feedback rather than relying solely on static prompt design. That improved alignment and reduced manual review effort over time."
+      "q": "How did you improve the LLM classifier at Deloitte?",
+      "a": "The model was a vendor LLM behind an API, so there was no training involved. I improved it with an error-driven loop: compare its routing against human labels, study the misses, refine the few-shot prompt and task decomposition, and measure again. That reached 92% agreement with annotators on routing requests into the 5 change types."
     },
     {
       "q": "What is a 6-DOF solver and why is it important?",
@@ -190,7 +190,7 @@
     },
     {
       "q": "How old are you?",
-      "a": "I’m 27 years old. I was born on January 3rd, 1999."
+      "a": "I was born on January 3rd, 1999."
     },
     {
       "q": "Where are you from originally?",

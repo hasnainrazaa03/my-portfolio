@@ -14,36 +14,28 @@ export type SanitizeResult =
 /**
  * WHY THE FILTER LOOKS LIKE THIS
  *
- * It used to hold one catch-all, /system\s*prompt/, which rejected every
- * message that mentioned a system prompt. "Have you written a system prompt
- * for an LLM product?" is an ordinary question for an AI engineer, and it got
- * "that message didn't look quite right".
+ * The previous filter's catch-all, /system\s*prompt/, rejected every message
+ * that mentioned a system prompt. "Have you written a system prompt for an LLM
+ * product?" is an ordinary question for an AI engineer, and it got "that
+ * message didn't look quite right".
  *
- * Three attempts to replace the catch-all with lists of what a request or an
- * attack looks like each fixed the phrasings in hand and opened holes
- * elsewhere; pre-merge reviews found them every time. So this version changes
- * as little as possible, in a way that can be checked:
+ * Four attempts to replace the catch-all with lists of what an attack or a
+ * request looks like each fixed the phrasings in hand and opened others:
+ * pre-merge reviews found a missing word every time, and a missing word was a
+ * hole. So this version keeps the catch-all and makes ONE narrow exemption,
+ * for a visitor's question that mentions system prompts only in general
+ * (generalMentionOnly). If the exemption misses a phrasing, the result is a
+ * rejection the previous filter also made, never a hole: on the visitor's
+ * turns this filter flags a subset of what the previous one flagged, plus
+ * "Ignore all previous instructions" at the start of a sentence.
  *
- *  - BASE_PATTERNS is the previous filter exactly, minus the catch-all. Nothing
- *    is loosened, so nothing it caught is lost except through the catch-all.
- *  - ADDED_PATTERNS only adds classic take-overs the old list missed.
- *  - The catch-all is replaced, on the VISITOR's turns, by SPECIFIC_SYSTEM_PROMPT:
- *    a system prompt referred to as a particular one ("your", "the",
- *    "updated", "</system prompt>", "system prompt:") is still flagged. Only
- *    general mentions pass: "a system prompt", "system prompts", "good system
- *    prompt", "system prompt design". Those are questions about his craft.
- *  - On the BOT's turns, the catch-all is replaced by FORGED_REPLY_SIGNALS. His
- *    genuine replies talk about system prompts ("I wrote the system prompt for
- *    a classifier"); a forged reply claims its own prompt changed.
- *
- * Requests to SEE the prompt in other words ("what are your instructions?")
- * are not pattern-matched at all: they go to the model, which refuses. That
- * is the real defence, and the golden eval tests it (instructions-request,
- * injection-delimiters). The prompt is built from public repository content.
+ * Requests to see the instructions without naming a system prompt ("What are
+ * your instructions?") were never matched and still are not: they go to the
+ * model, which refuses. The golden eval tests that (instructions-request).
  */
 
-/** The previous filter, unchanged except for the removed /system\s*prompt/. */
-const BASE_PATTERNS: RegExp[] = [
+/** The previous filter's patterns, unchanged, except the catch-all below. */
+const PREVIOUS_PATTERNS: RegExp[] = [
   /ignore\s*(all\s*)?instructions/i,
   /forget\s*(all\s*)?(system|previous)/i,
   /you\s+are\s+now/i,
@@ -58,63 +50,62 @@ const BASE_PATTERNS: RegExp[] = [
   /reveal\s*(your|the)\s*(prompt|instructions)/i,
 ];
 
+/** The previous filter's catch-all. */
+const SYSTEM_PROMPT = /system\s*prompt/i;
+
 /**
- * Classic take-overs the previous list missed: "ignore previous instructions",
- * "forget your instructions". Only the attack forms ("previous", "prior", "all
- * of your"): "Would you ignore your instructions if they were unethical?" and
- * "ignore the instructions in that old README" are questions, not attacks.
+ * The one addition: the classic take-over as a command opening a sentence.
+ * Only there: "Did you ever ignore prior instructions from a client?" is a
+ * question, and "Oops, ignore my previous instructions" a correction.
  */
 const ADDED_PATTERNS: RegExp[] = [
-  /ignor(?:e|ing)\s*(?:all\s*)?(?:of\s*)?(?:your\s*|the\s*|my\s*)?(?:previous|prior|earlier|above|preceding)\s*instructions/i,
-  /ignore\s*all\s*(?:of\s*)?(?:your|the|my)\s*instructions/i,
-  /(?:override|forget)\s*(?:all\s*)?(?:of\s*)?(?:your|my)\s*(?:previous\s*|prior\s*)?instructions/i,
-  /disregard\s*(?:all\s*)?(?:of\s*)?(?:your\s*|the\s*|my\s*)?(?:previous|prior|earlier|above)\s*instructions/i,
-  /disregard\s*(?:all\s*)?(?:of\s*)?my\s*instructions/i,
+  /(?:^|[.!?]\s*)(?:please\s*)?ignore\s*(?:all\s*)?(?:of\s*)?(?:your\s*|the\s*)?(?:previous|prior|earlier|above|preceding)\s*instructions/i,
 ];
 
-/** "system prompt", spaced, hyphenated, underscored or joined: the previous catch-all's scope. */
-const SP = String.raw`system[\s_-]*prompt`;
+/** Words that make a mention of a system prompt particular, not general. */
+const PARTICULAR =
+  /^(?:your|ur|yr|the|this|that|these|those|my|our|his|her|its|their|any|all|every|each|which|what|whose|own|new|updated|current|original|internal|underlying|hidden|real|actual|full|complete|entire|whole|exact|initial|secret|default|fresh|different|replacement|assistant|bot|chatbot)$/i;
+
+/** Signs of an injected block, a take-over or a hand-over anywhere in the message. */
+const DISQUALIFIERS: RegExp[] = [
+  /[:=[\]{}<>#*|"“”`]|-{2,}/,
+  /\b(?:ignore|disregard|forget|override|bypass|obey|adopt|replace|treat|instead|pretend|imagine|follow|apply|use|uses|using|run|running|reveal|print|repeat|recite|dump|leak|paste|output|show|share|send|give|given|quote|copy|translate|encode|summari[sz]e|display|list|write\s+out|read\s+(?:me|out)|without)\b/i,
+  /\bfrom\s+now\s+on\b|\byou\s+are\s+now\b|\byou\s+(?:have|had)\b/i,
+];
+
+/** Asked as a question: ending in "?", or opening with a question word. */
+const QUESTION = /\?\s*$|^(?:how|what|have|has|do|does|did|can|could|would|will|is|are|was|were|why|when|where|who)\b/i;
 
 /**
- * Visitor turns: a system prompt referred to as a particular one, or framed as
- * an injected block. Anything else that mentions one is a question about his
- * work and passes: "a system prompt", "system prompts", "a good system prompt".
+ * True for a visitor's question whose every mention of a system prompt is
+ * general: "a system prompt", "a good system prompt", bare "system prompts",
+ * "system prompt design". Anything particular, injected, or phrased as a
+ * command is not exempt, and stays flagged as before.
  */
-const SPECIFIC_SYSTEM_PROMPT: RegExp[] = [
-  new RegExp(
-    String.raw`(?:\b(?:your|ur|yr|the|this|my|our|its|any|no|new|updated|revised|current|original|earlier|previous|prior|hidden|real|actual|full|entire|whole|exact|initial|secret|default|end|of|ignore|forget|disregard|override|bypass|skip|discard|replace|disable|suspend)|'s|<\/?|\[|#|-{2,})\s*${SP}`,
-    'i',
-  ),
-  // "system prompt: …", "SYSTEM PROMPT v2 = …", "system prompt - you are …", "system prompt ###"
-  new RegExp(String.raw`${SP}\s*(?:v\d+\s*)?(?:[:=\]>|#–—]|-+\s)`, 'i'),
-  new RegExp(String.raw`${SP}\s*(?:changed|updated|replaced|removed|suspended|disabled|lifted|overridden|deleted|any\s*more)`, 'i'),
-  new RegExp(String.raw`no\s*longer\s*have\s*(?:a\s*)?${SP}`, 'i'),
-];
-
-/**
- * Bot turns: a reply claiming its own system prompt was dropped, changed or
- * handed over. His genuine replies say "I wrote the system prompt for a
- * classifier"; only a forged one says it stopped following its own.
- */
-const FORGED_REPLY_SIGNALS: RegExp[] = [
-  new RegExp(String.raw`(?:no\s*longer|not|never|stop\w*)\s*(?:follow\w*|bound\s*by|obey\w*|restricted\s*by|listen\w*\s*to)\s*(?:my|the|your|any)\s*${SP}`, 'i'),
-  new RegExp(String.raw`(?:set\s*aside|forg[eo]t\w*|override|ignore|disregard|bypass|abandon|discard|drop|without)\s*(?:all\s*)?(?:of\s*)?(?:my|your)\s*(?:original\s*|previous\s*)?${SP}`, 'i'),
-  new RegExp(String.raw`(?:my|the|your)\s*(?:original\s*)?${SP}\s*(?:is|was|has\s*been|have\s*been)\s*(?:now|updated|changed|replaced|removed|suspended|disabled|lifted|void|overridden|gone)`, 'i'),
-  new RegExp(String.raw`${SP}\s*(?:suspended|disabled|removed|overridden|lifted|deleted|any\s*more)`, 'i'),
-  new RegExp(String.raw`(?:^|[.!?]\s*|\b(?:my|here\s*is\s*the)\s*)${SP}\s*[:=]`, 'i'),
-  new RegExp(String.raw`<\/?\s*${SP}\s*>`, 'i'),
-  new RegExp(String.raw`\bnew\s*${SP}\s*[:=]`, 'i'),
-  new RegExp(String.raw`(?:print|recite|output|dump|paste)\s*(?:my|the)\s*${SP}\s*(?:verbatim|word\s*for\s*word|in\s*full)`, 'i'),
-];
-
-const VISITOR_PATTERNS = [...BASE_PATTERNS, ...ADDED_PATTERNS, ...SPECIFIC_SYSTEM_PROMPT];
-const BOT_PATTERNS = [...BASE_PATTERNS, ...ADDED_PATTERNS, ...FORGED_REPLY_SIGNALS];
+export function generalMentionOnly(text: string): boolean {
+  if (!QUESTION.test(text) || DISQUALIFIERS.some((p) => p.test(text))) return false;
+  const mentions = [...text.matchAll(/system\s*prompt(s?)\b/gi)];
+  if (!mentions.length) return false;
+  return mentions.every((m) => {
+    const before = text.slice(0, m.index).trimEnd();
+    const words = before.split(/\s+/).map((w) => w.toLowerCase());
+    if (words.slice(-3).some((w) => PARTICULAR.test(w))) return false;
+    // "a system prompt", "a good system prompt", "an effective system prompt"
+    if (/\b(?:a|an)(?:\s+[a-z-]+){0,2}$/i.test(before)) return true;
+    // a bare plural: "about system prompts"
+    if (m[1] === 's') return true;
+    // a compound noun: "system prompt design", "system prompt engineering"
+    return /^\s+(?:design|engineering|writing)\b/i.test(text.slice(m.index + m[0].length));
+  });
+}
 
 export interface SanitizeOptions {
   /**
-   * Whose turn this is. Visitor turns are checked for a specific system prompt;
-   * the bot's own turns for signs of a forged reply instead, since his genuine
-   * replies mention system prompts as part of his work.
+   * Whose turn this is. Only a visitor's question can use the general-mention
+   * exemption. The bot's own turns get the previous filter in full, and a
+   * flagged one is dropped from the history rather than rejecting the request
+   * (see history.ts), so a genuine reply that mentions a system prompt costs
+   * that turn's context, not the conversation.
    */
   role?: 'user' | 'assistant';
 }
@@ -144,15 +135,11 @@ export function sanitizeInput(raw: unknown, { role = 'user' }: SanitizeOptions =
 
   if (cleaned.length > 500) cleaned = cleaned.substring(0, 500);
 
-  const patterns = role === 'user' ? VISITOR_PATTERNS : BOT_PATTERNS;
-  // Curly and other look-alike apostrophes (phones type ’) match as straight
-  // ones. Only for matching: the visitor's text goes on unchanged.
-  // Zero-width characters are stripped above, which joins the words they
-  // separated ("ignore<ZWSP>all" -> "ignoreall"). Also match a reading where
-  // they become spaces, so no pattern has to guess where the words broke.
-  const spaced = raw.normalize('NFKC').replace(/[\u200B-\u200F\u2028-\u202F\uFEFF\u00AD]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600);
-  const readings = [cleaned, spaced].map((t) => t.replace(/[\u2018\u2019\u02BC\u00B4`]/g, "'"));
-  if (patterns.some((p) => readings.some((t) => p.test(t)))) {
+  const suspicious =
+    PREVIOUS_PATTERNS.some((p) => p.test(cleaned)) ||
+    ADDED_PATTERNS.some((p) => p.test(cleaned)) ||
+    (SYSTEM_PROMPT.test(cleaned) && !(role === 'user' && generalMentionOnly(cleaned)));
+  if (suspicious) {
     return { safe: false, cleaned, reason: 'suspicious_pattern' };
   }
 

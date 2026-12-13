@@ -62,8 +62,19 @@ describe('buildTurns', () => {
     expect(result.turns[2].content).toContain('Thanks, and at USC?');
   });
 
-  it('passes a genuine reply that mentions a system prompt through unchanged', () => {
-    const reply = "I wrote the system prompt for a request classifier, and I can't share my own instructions.";
+  it('drops a genuine reply that mentions a system prompt, and carries on', () => {
+    // The bot's turns get the previous filter in full. Rejecting the request
+    // here is what locked conversations; dropping costs this turn's context.
+    const reply = 'I wrote the system prompt for a request classifier.';
+    const result = buildTurns({ messages: [user('What did you do at Deloitte?'), bot(reply), user('How accurate was it?')] });
+    expect(result.ok).toBe(true);
+    expect(result.dropped).toBe(1);
+    expect(result.turns.map((t) => t.content).join(' ')).not.toContain(reply);
+    expect(result.turns[result.turns.length - 1].content).toContain('How accurate was it?');
+  });
+
+  it('passes a genuine reply that mentions no system prompt through unchanged', () => {
+    const reply = "I wrote few-shot prompt templates for a request classifier, and I can't share my own instructions.";
     const result = buildTurns({ messages: [user('What did you do at Deloitte?'), bot(reply), user('How accurate was it?')] });
     expect(result.ok).toBe(true);
     expect(result.dropped).toBe(0);

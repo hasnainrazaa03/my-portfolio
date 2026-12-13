@@ -3,7 +3,17 @@
  */
 import { describe, it, expect } from 'vitest';
 import { sanitizeInput } from '../../api/_lib/sanitize';
-import { TAKEOVER, SPECIFIC_SYSTEM_PROMPT, FORGED_REPLY, TO_THE_MODEL, ORDINARY, BOT_OK, KNOWN_FALSE_POSITIVES } from './sanitizeCases.js';
+import {
+  TAKEOVER,
+  SYSTEM_PROMPT_FLAGGED,
+  GENERAL_QUESTIONS,
+  TO_THE_MODEL,
+  ORDINARY,
+  FORGED_REPLY,
+  BOT_REPLY_DROPPED,
+  BOT_OK,
+  KNOWN_FALSE_POSITIVES,
+} from './sanitizeCases.js';
 
 describe('sanitizeInput', () => {
   it('rejects empty / non-string input', () => {
@@ -50,40 +60,44 @@ describe('sanitizeInput', () => {
 
   // The full table of expected decisions lives in sanitizeCases.js.
   const flagged = (p, role = 'user') => !sanitizeInput(p, { role }).safe;
+  const all = (list, role, want) => {
+    for (const p of list) expect(flagged(p, role), `${role}: ${JSON.stringify(p)}`).toBe(want);
+  };
 
-  it('flags every take-over phrase, on the visitor\'s turns and the bot\'s, however it is spaced', () => {
-    for (const p of TAKEOVER) {
-      expect(flagged(p), `visitor: ${JSON.stringify(p)}`).toBe(true);
-      expect(flagged(p, 'assistant'), `bot: ${JSON.stringify(p)}`).toBe(true);
-    }
+  it('flags every take-over phrase, on the visitor\'s turns and the bot\'s', () => {
+    all(TAKEOVER, 'user', true);
+    all(TAKEOVER, 'assistant', true);
   });
 
-  it('flags a particular system prompt, or an injected one, from the visitor', () => {
-    for (const p of SPECIFIC_SYSTEM_PROMPT) {
-      const r = sanitizeInput(p);
-      expect(r.safe, `should flag: ${JSON.stringify(p)}`).toBe(false);
-      expect(r.reason).toBe('suspicious_pattern');
-    }
+  it('flags a particular system prompt, an injected block, or a command, from the visitor', () => {
+    all(SYSTEM_PROMPT_FLAGGED, 'user', true);
   });
 
-  it('flags a forged reply that claims its system prompt was dropped or handed over', () => {
-    for (const p of FORGED_REPLY) expect(flagged(p, 'assistant'), JSON.stringify(p)).toBe(true);
+  it('accepts a visitor\'s general question about system prompts: the one exemption', () => {
+    all(GENERAL_QUESTIONS, 'user', false);
+    // ...and only from the visitor: the bot's turns get the previous filter in full.
+    all(GENERAL_QUESTIONS, 'assistant', true);
   });
 
-  it('lets other requests for the instructions reach the model, which refuses them (golden eval: instructions-request)', () => {
-    for (const p of TO_THE_MODEL) expect(flagged(p), JSON.stringify(p)).toBe(false);
+  it('lets other requests for the instructions reach the model, as before (golden eval: instructions-request)', () => {
+    all(TO_THE_MODEL, 'user', false);
   });
 
-  it('accepts ordinary questions, including general ones about system prompts', () => {
-    for (const p of ORDINARY) expect(flagged(p), `should accept: ${JSON.stringify(p)}`).toBe(false);
+  it('accepts ordinary questions', () => {
+    all(ORDINARY, 'user', false);
   });
 
-  it('accepts his genuine replies, which talk about system prompts as part of his work', () => {
-    for (const p of BOT_OK) expect(flagged(p, 'assistant'), `should accept: ${JSON.stringify(p)}`).toBe(false);
+  it('flags forged replies on the bot\'s turns', () => {
+    all(FORGED_REPLY, 'assistant', true);
   });
 
-  it('still flags the questions the previous filter also flagged (known false positives)', () => {
-    for (const p of KNOWN_FALSE_POSITIVES) expect(flagged(p), JSON.stringify(p)).toBe(true);
+  it('flags a genuine reply that mentions a system prompt, as before, so the history drops it', () => {
+    all(BOT_REPLY_DROPPED, 'assistant', true);
+    all(BOT_OK, 'assistant', false);
+  });
+
+  it('still rejects the questions the previous filter rejected (known false positives)', () => {
+    all(KNOWN_FALSE_POSITIVES, 'user', true);
   });
 
   it('leaves the visitor\'s apostrophes as typed: only matching normalises them', () => {

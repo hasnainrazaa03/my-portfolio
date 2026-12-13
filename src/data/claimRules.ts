@@ -145,6 +145,58 @@ export const PROHIBITED_CLAIMS: readonly ClaimRule[] = [
     reason: 'recipes, collections and history are owner-only; the social features are follows, comments and ratings, not co-editing',
     instead: '"a recipe-sharing web app"',
   },
+  // ── HireCraft and AegisRAG (HIRECRAFT_MASTER.md, AEGISRAG_MASTER.md, claim-integrity checklists)
+  {
+    pattern: /\b(zero hallucinations?|hallucination-free|(ensures|guarantees) no hallucinations?)\b/i,
+    reason:
+      "HireCraft's guardrails are lexical checks and AegisRAG's critic is a prompt; neither has been evaluated, so neither has a measured hallucination rate",
+    instead: 'say what the checks drop or flag, and that precision and recall have not been measured',
+  },
+  {
+    pattern: /\binjection-proof\b/i,
+    reason:
+      "HireCraft's README uses it for the LaTeX escaping, which is single-pass and tested, and its prompt-injection handling is partial; 'proof' overstates both",
+    instead: '"injection-safe LaTeX escaping", and describe the untrusted-data framing as partial',
+  },
+  {
+    pattern: /\bself-?rag\b/i,
+    reason: "AegisRAG's grader is a yes/no prompt per chunk, closer to corrective RAG; Self-RAG uses a model trained to emit reflection tokens",
+    instead: '"per-chunk LLM relevance grading"',
+  },
+  {
+    pattern: /\bcritic-guided\b/i,
+    reason: "AegisRAG's critic decides only whether a draft goes back for another attempt; it does not steer the rewrite",
+    instead: '"a critic step that can send a draft back for another attempt"',
+  },
+  // ── AeroSynthX (AEROSYNTHX_MASTER.md) ───────────────────────────────────
+  {
+    pattern: /\bsimulation-ready\b/i,
+    reason: 'the generated 2D case meshes only the far-field domain, not the airfoil, and no case has been run through OpenFOAM',
+    instead: '"generated OpenFOAM case files", with the meshing gap stated',
+  },
+  // ── OptiiFreight (OPTIIFREIGHT_MASTER.md, "Marketing copy that is not data")
+  {
+    pattern: /(save up to 40\s?%|\$2\.1\s?M\b|\bheld in escrow\b)/i,
+    reason: "the landing page's savings figures are static marketing copy, and Checkout charges immediately; nothing holds funds until delivery",
+    instead: 'describe what the code does; no savings, volume or escrow claim is supported',
+  },
+  {
+    pattern: /\b(OptiiMatch|Clarke[- ]Wright)\b/i,
+    reason:
+      "OptiiFreight's ranking is a hand-tuned weighted heuristic, and its route plan is a simplified greedy heuristic, not a Clarke-Wright solver",
+    instead: '"a weighted carrier score with an explanation per component"',
+  },
+  // ── USC Banquet Operations Platform (USC_BANQUET_MASTER.md) ─────────────
+  {
+    pattern: /\bAI[- ](powered|driven|based) schedul/i,
+    reason: "the scheduler is a deterministic rules engine; the only model call is optional extraction of event-order fields",
+    instead: '"a deterministic, seniority-first scheduler"',
+  },
+  {
+    pattern: /\breplaced (a|the) paper-based\b/i,
+    reason: 'there is no evidence the banquet app was adopted; the repository describes a paper workflow it models, nothing more',
+    instead: 'describe what the app does, without an adoption claim',
+  },
 ];
 
 /**

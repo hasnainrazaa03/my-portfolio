@@ -6,6 +6,9 @@ import { routeHeadsPlugin } from './scripts/routeHeads.js'
 import { serviceWorkerPlugin } from './scripts/serviceWorker.js'
 import { routeHeads, SITE_ORIGIN } from './src/utils/routeMeta'
 
+// Vite 7's default browser targets, kept on Vite 8 (see build.target below).
+const BROWSER_TARGETS = ['chrome107', 'edge107', 'firefox104', 'safari16']
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -28,41 +31,40 @@ export default defineConfig({
     serviceWorkerPlugin(),
   ],
   build: {
+    // Vite 7's browser targets. Vite 8's default (safari16.4/ios16.4, chrome111)
+    // writes media queries as `(width>=640px)`, which Safari and iOS 16.0-16.3
+    // do not parse, so those visitors got the phone layout at every width.
+    target: BROWSER_TARGETS,
+    cssTarget: BROWSER_TARGETS,
     // PERF: split heavyweight vendor libs into their own chunks so they can
     // cache independently of app code and don't bloat the initial bundle.
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         /**
-         * FUNCTION form, deliberately — not the object form.
+         * Rolldown's chunk groups (Vite 8). The Rollup-era `manualChunks`
+         * function still ran through a compatibility shim, but under it
+         * React itself landed in the motion chunk, so every framer-motion
+         * update would have made visitors download React again.
          *
-         * The object form (`{ github: ['react-github-calendar'] }`) assigns a
-         * package *and its whole dependency subtree* to the chunk. React is a
-         * dependency of react-github-calendar, so React was swallowed into the
-         * `github` chunk. Every eager module then had to import that chunk to
-         * get React, which dragged the calendar library onto the critical path
-         * and made index.html modulepreload it — defeating the `lazy()` on
-         * GitHubSection entirely.
+         * Each group takes only the packages its test names: React, ReactDOM
+         * and the scheduler in `react`, framer-motion in `motion`. The higher
+         * priority puts React in its own chunk even though framer-motion
+         * imports it.
          *
-         * The function form is asked about one module at a time, so a package
-         * lands in its own chunk and shared dependencies stay shared.
+         * react-github-calendar is deliberately NOT named here. Its only
+         * importer is GitHubSection, which is already `lazy()`, so default
+         * splitting folds it into that lazy chunk — exactly what we want. A
+         * named chunk for it once absorbed the shared `__vitePreload` helper,
+         * became eager, and took the calendar onto the critical path.
          *
          * `@supabase/supabase-js` is deliberately absent: it is imported only
-         * by the serverless handler in api/analytics.ts, never by client code,
-         * so naming it here just emitted an empty 0-byte chunk.
+         * by the serverless handler in api/analytics.ts, never by client code.
          */
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return;
-          // Order matters: react-dom must be tested before the bare `react/`
-          // match, and react-github-calendar before either.
-          if (/node_modules\/framer-motion\//.test(id)) return 'motion';
-          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
-          // react-github-calendar is deliberately NOT named here. Its only
-          // importer is GitHubSection, which is already `lazy()`, so Vite's
-          // default splitting folds it into that lazy chunk — exactly what we
-          // want. Naming it created a chunk that also absorbed Vite's shared
-          // `__vitePreload` helper; every lazy chunk imports that helper, so
-          // the chunk became eager and took the calendar onto the critical
-          // path with it.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
+            { name: 'motion', test: /node_modules[\\/]framer-motion[\\/]/, priority: 10 },
+          ],
         },
       },
     },

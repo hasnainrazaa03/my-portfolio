@@ -2,9 +2,11 @@
   "_comment": "gzip bytes for the INITIAL payload (index.html + its modulepreloads + CSS). Regenerate with `node scripts/checkBundleSize.js --update` when a change is intended.",
   "totalInitialGzip": 156672,
   "assets": {
+    "createLucideIcon.js": 2048,
     "index.css": 12800,
     "index.js": 28672,
     "motion.js": 50176,
-    "react.js": 69632
+    "react.js": 69632,
+    "rolldown-runtime.js": 1024
   }
 }

@@ -14,6 +14,12 @@
  * The splitter here only breaks on sentence-ending punctuation followed by
  * whitespace AND a capital letter / quote, which leaves decimals, URLs and
  * most abbreviations intact.
+ *
+ * Abbreviations followed by a capital are the exception it missed: "I'm an
+ * M.S. Computer Science student" split after "M.S.", so "I'm an M.S." used up
+ * one of the three sentences a reply may keep, and the real third sentence,
+ * the availability line of a recruiter pitch, was cut. splitSentences rejoins
+ * a piece that ends in one (ABBREVIATION_END).
  */
 
 /** Sentence boundary: punctuation + whitespace + start of a new sentence. */
@@ -46,11 +52,25 @@ export const DEFAULT_SUGGESTIONS = [
 /**
  * Split into sentences without breaking decimals or abbreviations.
  */
+/**
+ * A piece ending in one of these did not end a sentence: degree and country
+ * initials ("M.S.", "B.E.", "Ph.D.", "U.S.") and titles ("Dr.", "Prof.").
+ * "etc." and "Inc." are left out: they usually do end a sentence.
+ */
+const ABBREVIATION_END = /(?:\b(?:[A-Za-z]{1,2}\.){2,}|\b(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|vs|approx|e\.g|i\.e)\.)$/;
+
 export function splitSentences(text: string): string[] {
-  return text
+  const pieces = text
     .split(SENTENCE_BOUNDARY)
     .map((s) => s.trim())
     .filter(Boolean);
+  const sentences: string[] = [];
+  for (const piece of pieces) {
+    const last = sentences.length - 1;
+    if (last >= 0 && ABBREVIATION_END.test(sentences[last])) sentences[last] += ` ${piece}`;
+    else sentences.push(piece);
+  }
+  return sentences;
 }
 
 /**

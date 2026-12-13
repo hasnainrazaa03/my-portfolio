@@ -36,6 +36,38 @@ describe('splitSentences', () => {
       'I can share them.',
     ]);
   });
+
+  it('does NOT split after a degree, country or title abbreviation followed by a capital', () => {
+    expect(splitSentences("I'm an M.S. Computer Science student at USC. I build AI systems.")).toEqual([
+      "I'm an M.S. Computer Science student at USC.",
+      'I build AI systems.',
+    ]);
+    expect(splitSentences('I hold a B.E. Mechanical degree. Then I moved to the U.S. West Coast.')).toEqual([
+      'I hold a B.E. Mechanical degree.',
+      'Then I moved to the U.S. West Coast.',
+    ]);
+    expect(splitSentences('I worked with Dr. Rao on CFD. It was fun.')).toEqual(['I worked with Dr. Rao on CFD.', 'It was fun.']);
+    expect(splitSentences('Many Ph.D. Students apply. I did not.')).toEqual(['Many Ph.D. Students apply.', 'I did not.']);
+  });
+
+  it('still ends a sentence at "etc." and at an ordinary short word', () => {
+    expect(splitSentences('I used React, Vite, etc. Then I shipped it.')).toHaveLength(2);
+    expect(splitSentences('I did it. Then I shipped it.')).toHaveLength(2);
+  });
+});
+
+describe('an abbreviation no longer costs a recruiter pitch its last sentence', () => {
+  // The reply the eval recorded: "I'm an M.S." was counted as a sentence, so the
+  // availability line, the third real sentence, was cut.
+  const pitch =
+    "I'm an M.S. Computer Science student at USC building production AI systems. " +
+    'My background spans aerospace engineering into ML. ' +
+    "I'm available for full-time roles starting May 2027.";
+
+  it('keeps all three real sentences', () => {
+    const out = formatReply(pitch, { maxSentences: 3, rand: () => 0 });
+    expect(out).toContain('May 2027');
+  });
 });
 
 describe('pickSuggestions', () => {

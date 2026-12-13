@@ -31,6 +31,11 @@ const PROJECT_QNA_KEYWORDS = {
   7: 'rvsat',
   8: 'resolv',
   9: 'peakroutine',
+  10: 'hirecraft',
+  11: 'aegisrag',
+  12: 'aerosynthx',
+  13: 'optiifreight',
+  14: 'banquet',
 };
 
 describe('contentSync — jarvisQnA covers all content', () => {

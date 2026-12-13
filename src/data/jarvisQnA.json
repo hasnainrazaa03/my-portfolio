@@ -275,6 +275,26 @@
     {
       "q": "How would your friends describe you?",
       "a": "Funny. I tend to keep things light even when life gets intense."
+    },
+    {
+      "q": "What is HireCraft?",
+      "a": "HireCraft is a job-search app with a hard line in it: the LLM can reword my experience for a posting, but it can't change the facts. After the model rewrites résumé bullets, checks written in code drop any rewrite that adds a number or a job keyword my master résumé doesn't back, and employers, titles and dates are copied from the master rather than generated. It runs on Gemini, Claude or OpenAI behind one interface, with FastAPI, a Celery worker, PostgreSQL and a Tectonic PDF step, locally under Docker Compose. The checks are lexical, and I haven't measured their precision or recall."
+    },
+    {
+      "q": "What is AegisRAG?",
+      "a": "AegisRAG is a document question-answering prototype I put together over two days in June 2026 with LangGraph. A supervisor decides whether retrieval is needed, retrieval runs over Qdrant with local embeddings, optional HyDE and a TinyBERT reranker, a grader filters the chunks, and a critic prompt can send a draft back for another attempt, with a human approval step before the answer is written. I never evaluated answer quality, so I don't claim it reduces hallucinations."
+    },
+    {
+      "q": "What is AeroSynthX?",
+      "a": "AeroSynthX is a personal Python project that takes an airfoil request written in plain English and produces a checked design intent, standard-atmosphere flow conditions, NACA coordinates and generated OpenFOAM case files. I kept the language model to one job, filling a strict Pydantic schema; every number after that comes from tested code. Around it sit a FastAPI service with scoped API keys, rate limiting, SQLite run history and a deduplicating file store. I don't claim CFD results: I haven't run a generated case through OpenFOAM."
+    },
+    {
+      "q": "What is OptiiFreight?",
+      "a": "OptiiFreight is a freight marketplace prototype that matches businesses shipping partial truckloads with carriers that have spare trailer space. It's React and TypeScript on Firebase, and the trust boundary is on the server: a shipment is only created by a signature-verified Stripe webhook inside a Firestore transaction, and its status only changes through a server-side state machine. Carriers are ranked by a hand-tuned weighted score of cost, lane fit, detour, ETA risk and margin. It's a prototype, not something with live customers, and a collaborator wrote the route map and distance lookup."
+    },
+    {
+      "q": "What is the USC Banquet Operations Platform?",
+      "a": "It's a banquet operations web app I built in Next.js 14, TypeScript and PostgreSQL. Event orders come in as forms, PDFs or photos, which the app reads in the browser, and each one becomes staffed shifts on a weekly schedule. A deterministic scheduler fills those shifts from a staff roster by qualifications, availability and seniority, and stores a plain-English reason for every pick. It's deployed on Vercel as a demo, with JWT sign-in and three roles."
     }
   ]
 }

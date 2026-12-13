@@ -324,7 +324,141 @@ export const PROJECTS: Project[] = [
     "Project Coordination"
   ],
   links: { github: null, demo: "https://www.teamantariksh.in/resolv/" }
-}
+},
+  {
+    id: 10,
+    title: "HireCraft",
+    category: "AI/ML",
+    status: "Runs locally",
+    description: "A job-search app in which an LLM rewrites résumé bullets for a posting and a deterministic guardrail engine drops rewrites that introduce numbers or job keywords the master résumé does not back.",
+    longDescription: "HireCraft takes a structured master résumé and a job posting, has an LLM rewrite how the experience reads for that job, and then checks the result in code instead of trusting the prompt. The model's output for each entry carries only an entry id, rewritten bullets, a relevance rank and an include flag, so employers, titles and dates are copied from the master and are never the model's to change. Every rewritten bullet is then vetted: a number that does not appear in the master résumé drops it, and so does a job keyword the candidate has never claimed. Month digits from dates are kept out of the allowed numbers, unknown proper nouns are flagged for review, and an entry whose rewrites all fail returns to its original wording, with everything removed shown alongside the reason. The checks are lexical and deterministic, and their precision and recall on real model output have not been measured. The same pipeline runs on Gemini, Claude or OpenAI behind one interface, using a response schema, a forced tool call or JSON mode, with every reply validated into the same Pydantic types and the tokens and estimated cost of each successful call recorded. A tailoring request returns 202 from FastAPI and runs on a Celery worker over Redis, which extracts the posting's requirements, rewrites, vets and typesets the PDF with Tectonic, escaping every template value in a single Jinja hook and running Tectonic in untrusted mode. The backend has 131 route handlers over 18 PostgreSQL tables and 39 Alembic migrations, and a pytest suite of more than 600 cases, 46 of them guardrail regression tests. It runs locally under Docker Compose and has not been deployed.",
+    // Placeholder title card: the repository has no screenshot or diagram to
+    // use. Replace with a real screenshot when one exists.
+    images: ["/hirecraft-card.svg"],
+    techStack: [
+      "Python",
+      "FastAPI",
+      "LLM Output Guardrails",
+      "Gemini, Claude & OpenAI APIs",
+      "Celery",
+      "Redis",
+      "PostgreSQL",
+      "SQLAlchemy",
+      "Alembic",
+      "Pydantic",
+      "LaTeX (Tectonic)",
+      "Jinja2",
+      "React",
+      "TypeScript",
+      "TanStack Query",
+      "Docker Compose",
+      "pytest",
+      "Chrome Extension (MV3)"
+    ],
+    links: { github: "https://github.com/hasnainrazaa03/HireCraft", demo: null },
+  },
+  {
+    id: 11,
+    title: "AegisRAG",
+    category: "AI/ML",
+    status: "Prototype",
+    description: "A LangGraph question-answering prototype over uploaded documents, built over two days: Qdrant retrieval with reranking, per-chunk relevance grading, a critic step and a human approval pause before the answer.",
+    longDescription: "AegisRAG answers questions about uploaded PDFs and text files. It was built over two days in June 2026 on LangGraph, using its conditional edges, a checkpointer and an interrupt, and its graph has five nodes. A supervisor decides whether a question needs retrieval at all and answers directly when it does not. The research node rewrites follow-up questions into standalone ones using the chat history, can append a model-written hypothetical answer to the query (HyDE, a toggle in the UI), pulls the top 10 chunks from Qdrant using local FastEmbed bge-small embeddings, reranks them with a FlashRank TinyBERT cross-encoder, and falls back to a DuckDuckGo search when the collection returns nothing. A grader keeps or drops each chunk, then the graph pauses so the user can approve or reject the retrieved context before the synthesizer streams an answer that is prompted to cite its sources by number. A critic prompt judges whether the draft is supported by the context and can send it back for another draft, with an iteration limit set in the UI (three by default). The Streamlit front end streams tokens, animates the graph's node transitions and projects the stored embeddings in 3D with PCA, and the model can be switched between Gemini 2.5 Flash with a local Llama 3 fallback, Claude 3.5 Sonnet and Llama 3. It is a prototype: retrieval is dense only, and answer quality has not been evaluated.",
+    // Placeholder title card: the repository has no screenshot or diagram to
+    // use. Replace with a real screenshot when one exists.
+    images: ["/aegisrag-card.svg"],
+    techStack: [
+      "Python",
+      "LangGraph",
+      "LangChain",
+      "Qdrant",
+      "FastEmbed",
+      "FlashRank Reranking",
+      "HyDE Query Expansion",
+      "Streamlit",
+      "Gemini API",
+      "Claude API",
+      "Ollama (Llama 3)",
+      "Plotly"
+    ],
+    links: { github: "https://github.com/hasnainrazaa03/AegisRAG", demo: null },
+  },
+  {
+    id: 12,
+    title: "AeroSynthX",
+    category: "Aerospace",
+    status: "Prototype",
+    description: "A Python pipeline that converts a plain-English airfoil request into a schema-checked design intent, then computes the flow conditions and coordinates and writes OpenFOAM case files in code, leaving the language model nothing to do but fill the schema.",
+    longDescription: "AeroSynthX takes a request such as ‘NACA 2412 at 50 m/s, 3 degrees alpha’ and runs it through a staged pipeline in which the language model never computes physics. Its only job is to return JSON that validates against a frozen Pydantic design-intent schema that rejects unknown keys and enforces an operating envelope: Mach below 0.3, angle of attack within 20 degrees either way, altitude up to 20 km. When validation fails, the parser re-prompts with the error report, up to two retries; when the provider fails, it falls back to a regex parser, which is also the default, converts units with pint and records every default it applies as an inferred assumption. Every derived quantity is then computed in code: 1976 US Standard Atmosphere properties with Sutherland viscosity, tested against tabulated values to within 0.5%; Reynolds number and Mach, re-checked against the envelope; k-ω SST inflow turbulence values; cosine-spaced NACA 4-digit coordinates; and an OpenFOAM case directory rendered from Jinja templates that fail on any undefined variable, with a SHA-256 manifest of every file. Around the pipeline sit a FastAPI service with 21 routes, hashed API keys with read and run scopes, token-bucket rate limiting, SQLite run history through SQLAlchemy, run ids derived from a hash of the request so a repeated request returns the completed run, per-run locks, cooperative cancellation and timeouts, and a content-addressed store that deduplicates generated files. The pytest suite has 519 cases. It is a prototype that generates case files, not CFD results: no case has been run through OpenFOAM, the XFOIL integration and the language-model path have been tested only against mocks and canned replies, and no aerodynamic output has been validated against reference data.",
+    // Placeholder title card: the repository has no screenshot or diagram to
+    // use. Replace with a real screenshot when one exists.
+    images: ["/aerosynthx-card.svg"],
+    techStack: [
+      "Python",
+      "Pydantic",
+      "FastAPI",
+      "SQLAlchemy",
+      "SQLite",
+      "Jinja2",
+      "pint",
+      "NumPy",
+      "OpenAI-compatible API",
+      "pytest"
+    ],
+    links: { github: "https://github.com/hasnainrazaa03/AeroSynthX", demo: null },
+  },
+  {
+    id: 13,
+    title: "OptiiFreight",
+    category: "Full-Stack Web",
+    status: "Prototype",
+    description: "A two-sided freight marketplace prototype that matches partial truckloads with carriers' spare capacity, built on Firebase with Stripe Checkout, Firestore security rules and a server-enforced shipment lifecycle.",
+    longDescription: "OptiiFreight is a marketplace in which shippers post partial loads and carriers with spare trailer space on their lanes take them on, with separate shipper, carrier and admin experiences in a React and TypeScript app. Booking and payment run on the server: 20 Firebase Cloud Functions (19 callable, one HTTP webhook), with Firestore security rules that refuse any client create or update on shipments. A shipment exists only after payment. A callable opens a Stripe Checkout session and a pending payment record; the signature-verified webhook skips events it has already processed and, inside one Firestore transaction, checks that the payment is still pending before it creates the shipment, finalizes the payment and notifies the shipper. Carriers then move the shipment through a six-state lifecycle enforced by a server-side transition table, where the first carrier to accept wins and delivery requires proof-of-delivery metadata. Carrier ranking, which runs in the browser, removes carriers that cannot take the freight (weight, volume, dimensions, pallets, refrigeration, hazmat) and scores the rest on cost, lane similarity, estimated detour, ETA risk and carrier margin, with a written explanation for each; the weights are hand-tuned heuristics, not a trained model. A lane-level demand and supply signal adjusts quotes, carriers can set policies that auto-accept matching loads inside a transaction, and location updates trigger geofence notifications and SLA exception checks. Admin access is a Firebase custom claim, checked in the rules and in every admin function, and admin actions go to an audit log that clients cannot write. The extracted business rules have 23 node:test unit tests and the security rules 12 emulator assertions. The live demo is the front end, deployed on Vercel. The OpenRouteService distance lookup and the Leaflet route map were first written by a collaborator.",
+    images: ["/optiifreight.jpg"],
+    techStack: [
+      "React",
+      "TypeScript",
+      "Firebase Cloud Functions",
+      "Cloud Firestore",
+      "Firestore Security Rules",
+      "Firebase Auth",
+      "Firebase Storage",
+      "Stripe Checkout",
+      "Leaflet",
+      "Recharts",
+      "Gemini API",
+      "node:test",
+      "Vercel"
+    ],
+    links: { github: "https://github.com/hasnainrazaa03/OptiiFreight", demo: "https://optii-freight.vercel.app" },
+  },
+  {
+    id: 14,
+    title: "USC Banquet Operations Platform",
+    category: "Full-Stack Web",
+    status: "Deployed demo",
+    description: "A banquet operations web app that turns Banquet Event Orders into staffed weekly shifts and fills them with a deterministic, seniority-first scheduler that records the reason for each pick.",
+    longDescription: "A Next.js 14, TypeScript and PostgreSQL app for banquet staffing: Banquet Event Orders come in, become shifts on a Thursday-to-Wednesday operational week, and are filled from a staff roster. The Prisma schema has 28 models covering staff, seniority, weekly availability, time off, qualifications, a four-level venue hierarchy, event orders and their sections, schedules, shifts, role requirements, assignments and an audit log. An idempotent sync turns each order into an event and one padded shift per section, with role counts derived from the guest count, and runs when an order is created, when the schedule runs and when the board opens a week, without duplicating rows. The scheduler uses no model. For every open role slot it puts each active server through eight hard filters (already on the shift, missing a required qualification, outside their availability, on approved time off, overlapping another shift, a rest-gap rule, a 40-hour weekly cap and a six-day limit), ranks those who pass with tenure as the dominant term and small adjustments for hours already scheduled and venue preference, breaks ties by name, and stores the pick with its reason and an audit row. A call-out keeps the original assignment for the record, and replacements are ranked by tenure and weekly hours after the same eligibility checks, minus the six-day limit, but only suggested until a manager confirms one. Event orders can be typed, pasted, or read from PDFs with pdf.js and from photos with Tesseract.js OCR, both in the browser; a regex extractor fills the form, an optional OpenAI JSON extractor can override it when a key is configured, and nothing is saved until a person reviews and submits it. Sign-in uses jose-signed JWTs in httpOnly cookies with bcrypt-hashed passwords and Admin, Manager and Server role checks on the API routes, and the app prints a weekly roster and exports CSV. It is an MVP deployed on Vercel as a demo, and CI type-checks and builds it.",
+    images: ["/usc-banquet.jpg"],
+    techStack: [
+      "Next.js 14",
+      "TypeScript",
+      "PostgreSQL",
+      "Prisma",
+      "Tailwind CSS",
+      "JWT (jose)",
+      "bcrypt",
+      "pdf.js",
+      "Tesseract.js OCR",
+      "OpenAI API (optional)",
+      "Zod",
+      "Vercel"
+    ],
+    links: {
+      github: "https://github.com/hasnainrazaa03/usc-tng-banquet-scheduling",
+      demo: "https://usc-tng-banquet-scheduling.vercel.app"
+    },
+  }
 ];
 
 /**

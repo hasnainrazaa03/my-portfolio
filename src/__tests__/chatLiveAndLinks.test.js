@@ -152,4 +152,19 @@ describe('case-study links', () => {
     const links = deriveChatLinks('what are you building?', 'Diagrams for Manzil and USC Ledger.', { live: true });
     expect(links.map((l) => l.id)).not.toContain('education');
   });
+
+  it('links the newer projects by the names people use, and "USC Banquet" is not Education', () => {
+    for (const [reply, slug] of [
+      ['HireCraft checks every rewritten bullet in code.', 'hirecraft'],
+      ['AegisRAG was a two-day LangGraph build.', 'aegisrag'],
+      ['AeroSynthX keeps the model out of the physics.', 'aerosynthx'],
+      ['OptiiFreight runs its booking on Cloud Functions.', 'optiifreight'],
+      ['The USC Banquet app schedules staff by seniority.', 'usc-banquet-operations-platform'],
+    ]) {
+      const [link] = deriveCaseStudies('tell me about it', reply);
+      expect(link?.href, reply).toBe(`/projects/${slug}`);
+    }
+    const links = deriveChatLinks('what is the banquet app?', 'The USC Banquet app fills shifts by seniority.');
+    expect(links.map((l) => l.id)).not.toContain('education');
+  });
 });

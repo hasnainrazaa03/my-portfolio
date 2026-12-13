@@ -82,8 +82,13 @@ export const MENTIONS: ReadonlyArray<{ label: string; patterns: RegExp[]; covers
   { label: 'Brain tumor segmentation', patterns: [/\bbrats\b/i, /\bbrain tumou?r\b/i, /\bvision transformer\b/i], covers: ['Brain Tumor Segmentation (BraTS 2021 - Vision Transformer)'] },
   { label: 'RVSAT-1', patterns: [/\brvsat\b/i, /\bcubesat\b/i, /\bsatellite\b/i], covers: ['RVSAT-1 (Team Antariksh)'] },
   { label: 'ReSOLV-1', patterns: [/\bresolv\b/i, /\brocket\b/i], covers: ['ReSOLV-1 (Team Antariksh)'] },
-  // "USC" must not count "USC Ledger".
-  { label: 'USC', patterns: [/\busc\b(?!\s+ledger)/i, /\bsouthern california\b/i], covers: ['University of Southern California'] },
+  { label: 'HireCraft', patterns: [/\bhire\s?craft\b/i], covers: ['HireCraft'] },
+  { label: 'AegisRAG', patterns: [/\baegis\s?rag\b/i], covers: ['AegisRAG'] },
+  { label: 'AeroSynthX', patterns: [/\baero\s?synthx\b/i], covers: ['AeroSynthX'] },
+  { label: 'OptiiFreight', patterns: [/\boptii\s?freight\b/i, /\bfreight\b/i], covers: ['OptiiFreight'] },
+  { label: 'USC Banquet', patterns: [/\bbanquet\b/i, /\btown (&|and) gown\b/i], covers: ['USC Banquet Operations Platform'] },
+  // "USC" must not count the projects named "USC Ledger" and "USC Banquet".
+  { label: 'USC', patterns: [/\busc\b(?!\s+(ledger|banquet))/i, /\bsouthern california\b/i], covers: ['University of Southern California'] },
   { label: 'RVCE', patterns: [/\brvce\b/i, /\brv college\b/i], covers: ['RV College of Engineering'] },
 ];
 

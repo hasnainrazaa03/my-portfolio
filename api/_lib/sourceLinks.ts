@@ -51,7 +51,10 @@ const SECTIONS: readonly SectionRule[] = [
   {
     id: 'projects',
     label: 'Projects',
-    terms: ['project', 'vimaan', 'brain tumor', 'segmentation', 'brats', 'recipe vault', 'expense tracker', 'built', 'i built'],
+    terms: [
+      'project', 'vimaan', 'brain tumor', 'segmentation', 'brats', 'recipe vault', 'expense tracker',
+      'hirecraft', 'aegisrag', 'aerosynthx', 'optiifreight', 'banquet', 'built', 'i built',
+    ],
   },
   {
     id: 'experience',
@@ -90,6 +93,9 @@ const SECTIONS: readonly SectionRule[] = [
   },
 ];
 
+/** Project names that begin with "USC"; the university is not what they mention. */
+const USC_PROJECT_NAME = /\busc (ledger|banquet)\b/g;
+
 /** Answer text counts double — see the module header. */
 const REPLY_WEIGHT = 2;
 const QUESTION_WEIGHT = 1;
@@ -109,16 +115,17 @@ function scoreFor(rule: SectionRule, haystack: string): number {
  * than guessing.
  */
 export function deriveSources(question: string, reply: string, limit = 2): SourceLink[] {
-  // "USC Ledger" is a project name, not a mention of the university: in
-  // production a reply about this week's commits cited Education because of it.
-  const q = String(question ?? '').toLowerCase().replace(/\busc ledger\b/g, 'ledger');
+  // "USC Ledger" and "USC Banquet" are project names, not mentions of the
+  // university: in production a reply about this week's commits cited
+  // Education because of the first.
+  const q = String(question ?? '').toLowerCase().replace(USC_PROJECT_NAME, '$1');
   // Strip the "[Ask about: …]" affordance: it names other topics by design, so
   // scoring it would cite whichever sections the SUGGESTIONS mention rather
   // than the ones the answer actually drew on.
   const r = String(reply ?? '')
     .replace(/\[Ask about:[^\]]*\]/gi, '')
     .toLowerCase()
-    .replace(/\busc ledger\b/g, 'ledger');
+    .replace(USC_PROJECT_NAME, '$1');
 
   if (!q && !r) return [];
 
@@ -160,6 +167,16 @@ const CASE_STUDY_NAMES: readonly { title: string; label: string; patterns: reado
     label: 'Orbit',
     // Its old name still reaches the right page.
     patterns: [/\borbit expense tracker\b/, /\borbit app\b/, /\busc ledger\b/, /\bexpense tracker\b/],
+  },
+  { title: 'HireCraft', label: 'HireCraft', patterns: [/\bhire\s?craft\b/] },
+  { title: 'AegisRAG', label: 'AegisRAG', patterns: [/\baegis\s?rag\b/] },
+  { title: 'AeroSynthX', label: 'AeroSynthX', patterns: [/\baero\s?synthx\b/] },
+  { title: 'OptiiFreight', label: 'OptiiFreight', patterns: [/\boptii\s?freight\b/] },
+  {
+    title: 'USC Banquet Operations Platform',
+    label: 'USC Banquet',
+    // The repository is named for USC Town & Gown; "banquet" alone names no other work here.
+    patterns: [/\bbanquet\b/, /\btown (&|and) gown\b/],
   },
   {
     title: 'Numerical Investigation of Store Separation from a Rectangular Cavity',

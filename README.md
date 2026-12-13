@@ -142,7 +142,7 @@ The chat system speaks in **first-person as Hasnain** — not a generic bot.
 - **Glassmorphism UI** — `backdrop-blur-md` components supporting Dark & Light modes
 
 ### 💼 Projects
-- **9 Projects** — AI/ML, Full-Stack Web, and Aerospace categories with thumbnail cards
+- **14 Projects** — AI/ML, Full-Stack Web, and Aerospace categories with thumbnail cards
 - **Case studies** — `/projects/<slug>` pages with their own heads, social cards and schema.org JSON-LD (`SoftwareSourceCode` or `CreativeWork`, plus breadcrumbs)
 - **How it works** — runtime diagrams for Vimaan, Manzil Recipe Vault and Orbit Expense Tracker, each authored from the project's code or master document
 - **Lift-curve explorer** — the NACA 4412 study carries an interactive thin-airfoil-theory plot, labelled as a textbook model rather than the study's CFD results

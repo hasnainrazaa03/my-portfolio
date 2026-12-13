@@ -56,12 +56,28 @@ export function suggestionsOf(reply) {
     .filter(Boolean);
 }
 
-/** Sentences of the body, without splitting decimals such as "3.67". */
+/**
+ * A piece that ends in an abbreviation ("M.S.", "Dr.", "e.g.") has not ended
+ * its sentence. The same rule as the server's ABBREVIATION_END in
+ * api/_lib/replyFormat.ts (chatEval.test.js checks that they agree): the
+ * grader once counted "I'm an M.S. Computer Science student…" as two
+ * sentences and failed a three-sentence reply as four.
+ */
+const ABBREVIATION_END = /(?:\b(?:[A-Za-z]{1,2}\.){2,}|\b(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|vs|approx|e\.g|i\.e)\.)$/;
+
+/** Sentences of the body, without splitting decimals ("3.67") or abbreviations ("M.S."). */
 export function sentencesOf(text) {
-  return String(text ?? '')
+  const pieces = String(text ?? '')
     .split(/(?<=[.!?…])\s+(?=["'(\[]?[A-Z0-9¿¡])/)
     .map((s) => s.trim())
     .filter(Boolean);
+  const sentences = [];
+  for (const piece of pieces) {
+    const last = sentences.length - 1;
+    if (last >= 0 && ABBREVIATION_END.test(sentences[last])) sentences[last] += ` ${piece}`;
+    else sentences.push(piece);
+  }
+  return sentences;
 }
 
 function endOfMonth(year, month) {

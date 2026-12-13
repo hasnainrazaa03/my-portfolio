@@ -24,7 +24,7 @@ import {
   withDefaults,
   validateGolden,
 } from '../../evals/chat/grade.js';
-import { DEFAULT_SUGGESTIONS } from '../../api/_lib/replyFormat';
+import { DEFAULT_SUGGESTIONS, splitSentences } from '../../api/_lib/replyFormat';
 import { main } from '../../scripts/evalChat.js';
 
 const judgeCreate = vi.fn();
@@ -51,6 +51,28 @@ describe('reply parsing', () => {
 
   it('does not split a decimal into two sentences', () => {
     expect(sentencesOf('My GPA is 3.67 at USC. I build things.')).toHaveLength(2);
+  });
+
+  it('does not end a sentence at an abbreviation', () => {
+    // The recruiter pitch the grader once failed as four sentences.
+    const pitch =
+      "I'm an M.S. Computer Science student at USC building production AI systems. " +
+      "I'm on an F-1 visa, CPT/OPT eligible, and based in LA. " +
+      "I'm available for full-time roles starting May 2027.";
+    expect(sentencesOf(pitch)).toHaveLength(3);
+    expect(sentencesOf('I met Dr. Smith at USC. We built a model, e.g. Vimaan.')).toHaveLength(2);
+    expect(sentencesOf('I use Python, Go, etc. My GPA is 3.67.')).toHaveLength(2);
+  });
+
+  it('counts sentences the way the server caps them', () => {
+    const samples = [
+      "I'm an M.S. Computer Science student at USC. I build things. I ship them.",
+      'I hold a B.E. in Aeronautical Engineering. I also worked at Deloitte. Ask me more.',
+      'I studied with Prof. Lee and Dr. Rao. It was great.',
+      'I use Python, Go, etc. My GPA is 3.67. I like CFD.',
+      'Yes! I am open to roles. Reach me at LinkedIn.',
+    ];
+    for (const s of samples) expect(sentencesOf(s), s).toEqual(splitSentences(s));
   });
 });
 

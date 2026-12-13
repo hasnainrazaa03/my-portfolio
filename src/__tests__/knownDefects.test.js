@@ -77,10 +77,13 @@ describe('known defect: recruiter facts missing from the prompt (phase 2)', () =
     }
   });
 
-  it.fails('the prompt gives one reply-length rule, not several that disagree', async () => {
-    const prompt = await systemPromptFor('recruiter');
-    const rules = prompt.match(/\b\d(-\d)? sentences\b/gi) ?? [];
-    expect(new Set(rules.map((r) => r.toLowerCase())).size).toBeLessThanOrEqual(1);
+  // Fixed in phase 2: one rule, "2-3 sentences", matching formatReply's cap.
+  it('the prompt gives one reply-length rule, not several that disagree', async () => {
+    for (const persona of PERSONAS) {
+      const prompt = await systemPromptFor(persona);
+      const rules = prompt.match(/\b\d(-\d)? sentences\b/gi) ?? [];
+      expect(new Set(rules.map((r) => r.toLowerCase())), persona).toEqual(new Set(['2-3 sentences']));
+    }
   });
 });
 

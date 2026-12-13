@@ -186,9 +186,14 @@ The chat system speaks in **first-person as Hasnain** — not a generic bot.
 - Content-driven badges wall sourced from `constants.ACHIEVEMENTS`
 
 ### 🧪 Testing
-- **Vitest** — ~1,050 unit and component tests across ~100 files, with coverage thresholds enforced in CI
-- **Playwright** — 46 end-to-end specs against the built site locally; against production (`E2E_BASE_URL`) they add API checks and run daily from `.github/workflows/production.yml`, which opens a `production-health` issue on failure and closes it on recovery
+- **Vitest** — ~1,175 unit and component tests across ~110 files, with coverage thresholds enforced in CI
+- **Playwright** — 57 end-to-end tests. Under `vite preview` the host-only ones skip (real 404s, every API endpoint loading); against a real host (`E2E_BASE_URL`) all run, daily against production from `.github/workflows/production.yml`, which opens a `production-health` issue on failure and closes it on recovery
 - **Content gates** — the content schema, résumé-PDF parity, claim integrity (phrasings the evidence cannot support), sitemap, social-card and app-icon freshness
+- **Golden chat eval** — 24 questions in `evals/chat/golden.json` (recruiter basics, every role and major project, follow-up memory, personas, off-topic and injection attempts, forbidden claims), asked over HTTP by `scripts/evalChat.js` against any deployment and graded by named rule checks plus an optional Claude judge. Today's defects sit in a `known` map with the phase that fixes them: reported, not failed, so anything new fails the run. Code-level defects are pinned the same way as `it.fails` tests in `src/__tests__/knownDefects.test.js`
+- **Preview checks** — when Vercel finishes a preview of a branch, `.github/workflows/preview.yml` runs the E2E suite against that deployment and, for chat or content changes, the golden eval, posting its scorecard on the pull request
+- **Live chat checks** — the daily production run also asks the live chat two golden questions; `chat-fallback.yml` pins Gemini and then Hugging Face weekly, so a dead fallback is found before an outage needs it. Eval calls carry `EVAL_TOKEN`, which keeps them out of the analytics table and off the public rate limit
+- **Local pre-merge test** — merging deploys, so each pull request is first run on the owner's machine as a local copy of production: `npm run test:local` builds the site, serves it behind `vercel dev --local` with the real serverless functions and `vercel.json`'s headers and redirects (`scripts/serveDist.js` 404s like Vercel, unlike `vite preview`), then runs the whole E2E suite, the golden chat eval and screenshots beside production. It needs no Vercel login, and never gives the local server the analytics, Redis or Sentry credentials
+- **Review agents** — `.claude/agents/` holds a verifier, a chat evaluator, a UI reviewer, a content checker and a pre-merge agent that gives each pull request a GO or NO-GO; `CLAUDE.md` describes the loop they run in
 
 ### 🛡️ Supply-chain & CI
 - GitHub Actions on Node 22 (`actions/checkout@v7`, `setup-node@v7`): lint, typecheck (client and API), tests with coverage, build, and an initial-payload bundle budget
@@ -304,6 +309,11 @@ LLM_TIMEOUT_MS="8000"                              # per-provider budget
 ALLOWED_ORIGIN="https://your-domain.vercel.app"
 VERCEL_PREVIEW_PREFIX="my-portfolio"
 
+# Automated chat eval (scripts/evalChat.js): calls with this token skip
+# analytics and the public rate limit. 24+ random characters, a different
+# value per Vercel environment (GitHub secrets EVAL_TOKEN / EVAL_TOKEN_PREVIEW).
+EVAL_TOKEN="..."
+
 # Rate limiting (optional overrides)
 CHAT_RATE_LIMIT_MAX="10"
 CHAT_RATE_LIMIT_WINDOW_MS="60000"
@@ -338,7 +348,12 @@ VITE_SENTRY_DSN="https://...ingest.sentry.io/..."  # client; loads only on first
 
 ### 3. Run Locally
 
-Using **Vercel CLI** (recommended — runs frontend + serverless API):
+The built site with the real serverless API, as production serves it (no Vercel login needed; `.env.local` needs `ANTHROPIC_API_KEY` for the chat):
+```bash
+npm run serve:local          # http://localhost:3000
+```
+
+With hot reload, using the **Vercel CLI** (needs `vercel login` and `vercel link`):
 ```bash
 vercel dev
 ```
@@ -350,11 +365,19 @@ npm run dev
 
 ### 4. Run Tests
 ```bash
+npm run verify                     # every CI step in order, one summary table
+npm run test:local                 # before merging: a local copy of production, E2E, chat eval, screenshots
 npm run lint && npm run typecheck
 npx vitest run                     # unit + component tests
 npm run build && npx playwright test          # E2E against the local build
 E2E_BASE_URL=https://hasnainrazaa.vercel.app npx playwright test   # against production
+npm run eval:chat -- --base https://hasnainrazaa.vercel.app        # golden chat eval (needs EVAL_TOKEN)
+npm run review:ui -- --serve --compare https://hasnainrazaa.vercel.app   # screenshots, before and after
 ```
+
+`npm run test:local` reads `.env.local`, and needs only `ANTHROPIC_API_KEY` and an `EVAL_TOKEN` of your own (any 24+ random characters; it only has to match itself locally). Add `-- --suite full` for chat or content changes, `-- --keep-open` to try the site afterwards; reports land in `.local-test/`. A full chat run costs a few cents on your Anthropic key.
+
+The chat eval and the preview checks need secrets. `EVAL_TOKEN` is set in Vercel with a different random value (24+ characters) per environment, because any code a preview runs can read its environment: Production's value goes in the GitHub secret `EVAL_TOKEN`, Preview's in `EVAL_TOKEN_PREVIEW`. Also in GitHub: `VERCEL_AUTOMATION_BYPASS_SECRET` (Vercel → Project → Settings → Deployment Protection → Protection Bypass for Automation) and, optionally, `ANTHROPIC_API_KEY` for the Claude judge. Every job skips with a notice until its secret exists. For previews to answer chat questions, the provider keys must also be set for Vercel's Preview environment.
 
 ---
 

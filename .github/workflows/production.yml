@@ -11,6 +11,9 @@ name: Production health
 #     client's graceful fallbacks hid it completely.
 #   - A push to main produced no deploy at all, and production kept serving the
 #     previous build with nothing anywhere turning red.
+#   - The chat answered from canned local replies whenever the API failed, so
+#     a broken or wrong chat looked healthy too; the chat smoke test below asks
+#     it two golden questions every day.
 # CI tests the code. This tests the thing visitors get.
 #
 # On failure it opens (or comments on) an issue labelled production-health,
@@ -93,7 +96,24 @@ jobs:
         continue-on-error: true
         env:
           E2E_BASE_URL: ${{ env.SITE }}
-        run: npx playwright test 2>&1 | tee e2e.txt
+        # pipefail: without it the step's status is tee's, always success, and
+        # a failing suite never reached the tracking issue below.
+        run: |
+          set -o pipefail
+          npx playwright test 2>&1 | tee e2e.txt
+
+      # Asks the live chat two golden questions (evals/chat/golden.json, suite
+      # smoke): Claude must answer, within budget, with the right facts and none
+      # of the forbidden claims. The token keeps these out of the analytics
+      # table and off the public rate limit. Without the secret it skips.
+      - name: Chat smoke test
+        id: chat
+        continue-on-error: true
+        env:
+          EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
+        run: |
+          set -o pipefail
+          node scripts/evalChat.js --base "$SITE" --suite smoke --no-judge --summary chat.md 2>&1 | tee chat.txt
 
       - name: Upload Playwright report
         if: steps.e2e.outcome == 'failure'
@@ -111,6 +131,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FRESHNESS: ${{ steps.freshness.outcome }}
           E2E: ${{ steps.e2e.outcome }}
+          CHAT: ${{ steps.chat.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           label=production-health
@@ -118,9 +139,9 @@ jobs:
             --description "The scheduled production check is failing" --force >/dev/null 2>&1 || true
           open=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
 
-          if [ "$FRESHNESS" = "success" ] && [ "$E2E" = "success" ]; then
+          if [ "$FRESHNESS" = "success" ] && [ "$E2E" = "success" ] && [ "$CHAT" = "success" ]; then
             if [ -n "$open" ]; then
-              gh issue close "$open" --comment "Recovered: production is on main and all E2E specs pass. [Run]($RUN_URL)"
+              gh issue close "$open" --comment "Recovered: production is on main, all E2E specs pass and the chat answers correctly. [Run]($RUN_URL)"
             fi
             echo "Production healthy."
             exit 0
@@ -138,6 +159,9 @@ jobs:
             grep -E "✘|failed|passed|skipped|Error:" e2e.txt 2>/dev/null | tail -25 || echo "(no output)"
             echo '```'
             echo "The Playwright report is attached to the run when E2E failed."
+            echo
+            echo "**Chat smoke test:** $CHAT"
+            cat chat.md 2>/dev/null || tail -20 chat.txt 2>/dev/null || echo "(no output)"
           } > body.md
 
           if [ -n "$open" ]; then

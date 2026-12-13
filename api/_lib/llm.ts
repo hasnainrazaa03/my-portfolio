@@ -263,6 +263,19 @@ const PROVIDERS: Record<ProviderName, (system: string, turns: ChatTurn[], opts?:
   huggingface: callHuggingFace,
 };
 
+/**
+ * Registries holding ONE provider, for an authenticated eval run that pins the
+ * chain (see _lib/evalAccess.ts). The provider still has to be in LLM_CHAIN
+ * and configured; if it is not, the run fails like a real outage would.
+ */
+export function pinnedProviders(name: ProviderName): Partial<typeof PROVIDERS> {
+  return { [name]: PROVIDERS[name] };
+}
+
+export function pinnedStreamProviders(name: ProviderName): Partial<typeof STREAM_PROVIDERS> {
+  return { [name]: STREAM_PROVIDERS[name] };
+}
+
 export class AllProvidersFailedError extends Error {
   attempts: ProviderAttempt[];
   constructor(attempts: ProviderAttempt[]) {

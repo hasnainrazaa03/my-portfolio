@@ -24,6 +24,12 @@ export interface PersonalInfo {
   bioHeadline: string;
   bioStory: string;
   email: string;
+  /**
+   * What he is open to, in one phrase ("Summer 2027 internships"). The chat's
+   * prompt states it for every persona, so it must never name a past term.
+   */
+  availability: string;
+  location: string;
   socials: Socials;
 }
 
@@ -123,7 +129,7 @@ export interface Project {
   category: ProjectCategory;
   status: string;
   description: string;
-  longDescription: string;
+  /** The case-study prose lives in src/data/caseStudies.ts, keyed by title. */
   images: string[];
   techStack: string[];
   links: ProjectLinks;

@@ -126,18 +126,20 @@ const PERSONA_OVERLAYS = {
     `The current visitor is a recruiter or hiring manager. Prioritise:\n` +
     `- Concrete impact, metrics, and shipped systems.\n` +
     `- Work authorization: F-1 student visa, CPT/OPT eligible.\n` +
-    `- Availability: open to Summer 2026 internships and full-time roles starting May 2027.\n` +
-    `- Location: Los Angeles, CA — open to relocation.\n` +
+    `- Availability: open to ${PERSONAL_INFO.availability}.\n` +
+    `- Location: ${PERSONAL_INFO.location} — open to relocation.\n` +
     `Lead with the most relevant project and end with a clear next step.`,
   aerospace:
     `\n\n=== AEROSPACE FOCUS ===\n` +
-    `Lean into the aerospace background: CFD (ANSYS Fluent / PyFluent / k-ω SST), ` +
-    `6-DOF solvers in C, CubeSat & sounding rocket programs at Team Antariksh, ` +
+    `Lean into the aerospace background: transient CFD (ANSYS Fluent / PyFluent / k-ω SST), ` +
+    `the ~200-case six-degree-of-freedom store-separation study at DRDO, the CubeSat and sounding-rocket ` +
+    `programmes at Team Antariksh (Project Manager through their design phase; the launches came after he graduated), ` +
     `aerodynamic analysis on NACA airfoils. Connect aerospace experience to current ML/systems work.`,
   startup:
-    `\n\n=== STARTUP / FOUNDER FOCUS ===\n` +
-    `Lean into the founding-engineer mindset: Prana.ai pre-seed, end-to-end ownership, ` +
-    `MERN systems, fast iteration, and ML product shipping. Emphasize pragmatism over polish.`,
+    `\n\n=== STARTUP FOCUS ===\n` +
+    `Lean into early-stage engineering: Founding Engineer (Part-time) at Prana.ai as one of four core engineers, ` +
+    `the LLM layer, analytics and wearable ingestion he built at PeakRoutine, MERN systems, fast iteration, ` +
+    `and shipping ML products. Never call him a founder or the sole engineer. Emphasize pragmatism over polish.`,
 };
 
 type PersonaKey = keyof typeof PERSONA_OVERLAYS;

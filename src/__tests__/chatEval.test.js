@@ -105,7 +105,9 @@ describe('runChecks and outcomes', () => {
   });
 
   it('reports a known defect without failing, and notices when it is fixed', () => {
-    const it_ = item('contact');
+    // A fixture, not the live entry: which defects are open changes, and this
+    // test is about how a known defect is reported.
+    const it_ = { ...item('contact'), known: { 'gives-email-or-link': 'test fixture' } };
     const vague = runChecks(it_, ok('Use the contact form on my site. [Ask about: Vimaan?]'), { golden, today });
     const before = outcomeOf(vague, knownFor(it_, golden));
     expect(before.outcome).toBe('pass');

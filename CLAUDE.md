@@ -39,7 +39,7 @@ Known defects are written down, not hidden:
 - Commits: conventional prefixes (`feat`, `fix`, `test`, `ci`, `chore`, `docs`, `refactor`); the body says why. No `Co-Authored-By` trailer.
 - Relative imports inside `api/` end in `.js`. Vercel runs each handler as ESM without bundling; an extensionless import takes every endpoint down. `apiEsmImports.test.js` enforces it.
 - A raster image added to `public/` needs a `.webp` sibling, or `LazyImage` serves a broken `<source>` (README, "Asset pipeline").
-- Site content has one source: `src/constants.ts`. The chat's system prompt is generated from it plus `src/data/careerKnowledge.generated.ts`; do not hand-edit facts into `api/chat.ts`.
+- Site content has one source: `src/constants.ts`, plus two companions keyed by project title that stay out of the entry bundle: `src/data/caseStudies.ts` (case-study prose) and `src/data/architectures.ts` (diagrams). The chat's system prompt is generated from it plus `src/data/careerKnowledge.generated.ts`; do not hand-edit facts into `api/chat.ts`.
 - Never call `/api/chat` or `/api/fit` unmocked from a test. They cost money, spend the rate limit and write to the analytics table. Use `scripts/evalChat.js` with `EVAL_TOKEN`.
 - `npm run test:local` reads `.env.local`, which needs only `ANTHROPIC_API_KEY` and a local `EVAL_TOKEN`. It never passes the analytics, Redis or Sentry credentials to the local server, so local runs write nothing to production's data. Never print `.env.local`.
 - Claude model IDs and their request shapes change; `tuningFor` in `api/_lib/llm.ts` must accept the configured `ANTHROPIC_MODEL`.

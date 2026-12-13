@@ -10,6 +10,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { LucideIcon } from 'lucide-react';
 import type { Project } from '../types/content';
 import { projectPath } from '../utils/slug';
+import { caseStudyText } from '../data/caseStudies';
 
 
 const getTechIcon = (tech: string): LucideIcon => {
@@ -178,7 +179,7 @@ const ProjectModal = ({ project, onClose }: ProjectModalProps) => {
           </h2>
           
           <p className="text-slate-700 dark:text-white leading-relaxed mb-4 text-base sm:text-lg font-medium opacity-90">
-            {project.longDescription || project.description}
+            {caseStudyText(project)}
           </p>
 
           {/* The modal has no URL, so this is the only way out of it that a

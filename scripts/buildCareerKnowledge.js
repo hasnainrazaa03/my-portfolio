@@ -45,6 +45,7 @@
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { publishableMasters } from './masterFiles.js';
 import { homedir } from 'node:os';
 
 const DEFAULT_MASTERS = join(homedir(), 'Desktop', 'Resumes', 'masters');
@@ -241,9 +242,11 @@ function main() {
     process.exit(check ? 0 : 2);
   }
 
-  const files = readdirSync(dir).filter((f) => /_MASTER\.md$/.test(f)).sort();
-  const experiences = files.map((f) =>
-    extractMaster(f.replace(/_MASTER\.md$/, ''), readFileSync(join(dir, f), 'utf8')),
+  // Reference-only masters never feed the chat: see scripts/masterFiles.js.
+  const masters = publishableMasters(dir);
+  const files = masters.map((m) => m.file);
+  const experiences = masters.map(({ file, text }) =>
+    extractMaster(file.replace(/_MASTER\.md$/, ''), text),
   );
 
   const artifact = {

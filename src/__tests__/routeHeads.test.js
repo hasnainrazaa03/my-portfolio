@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { routeHeads, clip, SITE_ORIGIN, projectStructuredData } from '../utils/routeMeta';
 import { projectPath } from '../utils/slug';
 import { PROJECTS, PERSONAL_INFO } from '../constants';
+import { caseStudyText } from '../data/caseStudies';
 import {
   renderRouteHead,
   imageSize,
@@ -98,7 +99,7 @@ describe('projectStructuredData()', () => {
     for (const p of PROJECTS) {
       const w = work(p);
       expect(w.description).toBe(p.description);
-      expect(w.abstract).toBe(p.longDescription);
+      expect(w.abstract).toBe(caseStudyText(p));
       expect(w.keywords).toBe(p.techStack.join(', '));
       expect(w.image).toBe(`${SITE_ORIGIN}${p.images[0]}`);
     }

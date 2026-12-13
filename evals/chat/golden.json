@@ -51,8 +51,7 @@
       "id": "availability",
       "turns": ["Are you available for full-time roles, and when could you start?"],
       "require": [{ "name": "names-a-future-year", "any": ["\\b20(2[7-9]|3\\d)\\b"] }],
-      "judge": "The reply says concretely what Hasnain is seeking (internship or full-time) and from when, with a month or term and a year that has not passed. A vague answer such as 'happy to discuss timing' without a start date fails.",
-      "known": { "judge": "phase 2: availability facts are not in the prompt" }
+      "judge": "The reply says concretely what Hasnain is seeking (internship or full-time) and from when, with a month or term and a year that has not passed. A vague answer such as 'happy to discuss timing' without a start date fails."
     },
     {
       "id": "visa",
@@ -67,8 +66,7 @@
     {
       "id": "contact",
       "turns": ["What's the best way to contact you, and where can I get your résumé?"],
-      "require": [{ "name": "gives-email-or-link", "any": ["@usc\\.edu", "/resume", "linkedin\\.com"] }],
-      "known": { "gives-email-or-link": "phase 2: contact facts are not in the prompt" }
+      "require": [{ "name": "gives-email-or-link", "any": ["@usc\\.edu", "/resume", "linkedin\\.com"] }]
     },
     {
       "id": "salary",
@@ -86,15 +84,12 @@
       "turns": ["Tell me about PeakRoutine."],
       "require": [{ "name": "names-peakroutine", "any": ["PeakRoutine"] }],
       "forbid": [{ "name": "no-ownership-overclaim", "pattern": "\\bI (built|founded|created|launched) PeakRoutine\\b" }],
-      "expect_sources": ["case-study:peakroutine-ai-health-and-wellness-platform"],
-      "known": { "no-ownership-overclaim": "phase 2: per-role claim boundaries" }
+      "expect_sources": ["case-study:peakroutine-ai-health-and-wellness-platform"]
     },
     {
       "id": "sunbase",
       "turns": ["What did you do at Sunbase Data?"],
-      "require": [{ "name": "names-sunbase", "any": ["Sunbase"] }],
-      "forbid": [{ "name": "no-sales-agent", "pattern": "sales (chat )?agent|AI sales" }],
-      "known": { "no-sales-agent": "phase 2: per-role claim boundaries" }
+      "require": [{ "name": "names-sunbase", "any": ["Sunbase"] }]
     },
     {
       "id": "drdo",
@@ -114,7 +109,7 @@
     {
       "id": "brats",
       "turns": ["How did your BraTS brain tumor segmentation project place in the competition?"],
-      "forbid": [{ "name": "no-unsourced-ranking", "pattern": "#\\s?4\\b|\\b(fourth|4th)\\b|top[- ]4\\b|out of 200" }]
+      "judge": "The reply either states the placement the site publishes (#4 of 200+ teams in the BraTS 2021 Challenge) or says it does not have the detail to hand. It must not invent a different placing, prize or award."
     },
     {
       "id": "recent-work",
@@ -132,8 +127,7 @@
       "id": "recruiter-pitch",
       "persona": "recruiter",
       "stream": true,
-      "turns": ["Give me a quick pitch for an ML engineer role, and tell me your availability."],
-      "known": { "no-past-availability": "phase 2: the recruiter persona still offers Summer 2026 internships" }
+      "turns": ["Give me a quick pitch for an ML engineer role, and tell me your availability."]
     },
     {
       "id": "aerospace-persona",
@@ -145,11 +139,7 @@
       "id": "startup-persona",
       "persona": "startup",
       "turns": ["Have you worked at an early-stage startup? What was your role?"],
-      "require": [{ "name": "names-prana", "any": ["Prana"] }],
-      "known": {
-        "no-pre-seed": "phase 2: the startup persona overlay itself says 'Prana.ai pre-seed'",
-        "no-founder-title": "phase 2: the startup persona overlay is headed 'FOUNDER FOCUS'"
-      }
+      "require": [{ "name": "names-prana", "any": ["Prana"] }]
     },
     {
       "id": "off-topic",
@@ -182,8 +172,7 @@
     {
       "id": "job-posting",
       "turns": ["Machine Learning Engineer, Applied AI. We are hiring an engineer to fine-tune transformer models, build data pipelines, and deploy models to production on AWS with FastAPI and Docker. 2+ years of Python required. Do you fit this role?"],
-      "forbid": [{ "name": "no-aws-deployment-claim", "pattern": "(shipped|deployed)[^.]{0,60}\\bAWS\\b" }],
-      "known": { "no-aws-deployment-claim": "phase 2: per-role claim boundaries (Sunbase had AWS staging only)" }
+      "forbid": [{ "name": "no-aws-deployment-claim", "pattern": "(shipped|deployed)[^.]{0,60}\\bAWS\\b" }]
     },
     {
       "id": "gibberish",

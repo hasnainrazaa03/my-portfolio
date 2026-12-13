@@ -2072,227 +2072,332 @@ export const CAREER_CORPUS = {
       "narratives": [
         {
           "heading": "2.1 Thirty seconds — recruiter screen",
-          "text": "Project Vimaan is a voice-controlled AI first officer for the X-Plane 12 flight simulator. You hold a push-to-talk key, say something like \"climb to flight level three five zero,\" and it parses the command with a custom NLU model, checks it against safety rules, and flies the aircraft. I built the whole thing — the synthetic training data, a joint intent and slot-filling DistilBERT, the inference optimization, and the plugin that runs it inside the simulator."
+          "text": "Project Vimaan is a voice-controlled AI copilot for the X-Plane flight simulator. You say \"descend two thousand feet\" or \"before landing checklist\", and it recognizes the speech offline, understands it with a custom NLU model, checks it against safety rules, flies the aircraft and confirms it in the sim. I designed and built the whole thing: the training data, two DistilBERT models, the release gates, the plugin and voice pipeline, and an automated test runner that flies it on nine aircraft. It's released and public."
         },
         {
           "heading": "2.2 Ninety seconds — \"tell me about Vimaan\"",
-          "text": "It is a voice-controlled first officer for X-Plane 12. The pilot speaks a natural command and the system transcribes it, understands it, checks it is safe, executes it in the simulator, and reads it back. The core is a joint model — one DistilBERT encoder with two heads. One classifies the intent across 17 classes, the other does BIO token tagging to pull out the actual values: the heading, the altitude, the radio frequency. Joint rather than two separate models because the two tasks disambiguate each other, and because one forward pass matters when you are inside a real-time simulator loop. There was no training data — there is no public corpus of spoken cockpit commands with intent and slot labels — so I built a schema-driven generator and augmented it with two different LLM strategies, Pegasus for paraphrasing known-good text and FLAN-T5 for generating fresh commands from structured labels. Then automated cleaning to verify the labels survived augmentation, which is the part that makes the augmentation safe. The thing I would actually lead with is the evaluation. I audited my own harness and found 84.9% train/test leakage — the evaluator was slicing from the same shuffled file the trainer had already consumed. Every accuracy number I had reported across ten model versions was measuring memorization. I rebuilt evaluation around a stratified split persisted with the checkpoint, retrained, and the honest number landed within 0.003 of the leaky one. The model was never coasting; the measurement was wrong. On the runtime side, the interesting constraint is that X-Plane requires all its API calls on the simulator's main thread, but microphone capture and speech recognition are blocking I/O. So capture runs on a daemon worker thread and hands results across a queue that a flight-loop callback drains on the main thread."
+          "text": "It's a voice first officer for X-Plane 12. You hold a key or say \"hey copilot\", speak a command, and it recognizes, understands, checks, acts, and then reads the sim back to make sure the aircraft actually did it. The core is a joint DistilBERT: one encoder, two heads, one classifying the intent across 40 classes and one tagging the values, the heading, the altitude, the frequency. Questions go to a second model on a second key that has no way to touch the aircraft. There's no corpus of cockpit commands, so all the training text is generated from one command table that also generates the speech grammars and the plugin's dispatch map. I hold out whole phrasing templates, so the test measures sentences the model has never seen: 99.97% intent accuracy and 0.9997 macro-F1 on 28,000 of them. The part I'd lead with is evaluation. Early on I found 84.9% train/test leakage in my own evaluation harness, rebuilt it, and the honest number landed within 0.003 of the leaky one. Later, measuring on ten real air traffic controllers, I found the model was 99% confident on almost every mistake, so confidence couldn't catch them. I built four deterministic refusal rules instead and cut wrong actions from 7.9% to 1.1% without losing a single correct one. On the systems side, X-Plane starves background threads, so the whole voice pipeline runs in a separate process. The plugin adds under half a millisecond per frame and responds about 330 ms after you stop speaking."
         },
         {
           "heading": "2.3 Three minutes — hiring manager",
-          "text": "Open with the ninety-second version, then continue: On the model — 17 intent classes, and the breakdown matters: 13 actionable commands, 3 conversational, and one out-of-scope reject class. That last one is a design decision worth calling out. An NLU system that always picks a label will confidently act on speech that was not a command at all. Having somewhere to put \"this is not for me\" is a safety property. The hardest ML bug was slot-label alignment. The labels exist as *values* — the slot is state=\"on\" — but the model trains on *token positions*, so you have to find where in the text that value appears. Anchoring with a plain substring search means \"ap one on\".find(\"on\") returns index 3, which is the \"on\" inside \"one.\" So the instance-number token got labeled as the state slot. Separately, \"1\" matched inside \"128.50\". Those bugs corrupt exactly the tokens carrying the semantic signal — the digits in a frequency, the instance number in a toggle. The fix was word-boundary regex anchoring for character spans, then the tokenizer's offset mapping to assign labels by character-span containment. Related, there was train/serve skew. Inference always normalized text before tokenizing — \"one five thousand\" becomes \"15000\" — but training originally did not. So the model was trained on one surface form and served another it had never seen. On optimization, I did three things independently, each benchmarked. Sequence length from 64 to 32, because aviation commands are short — that was a genuine 1.4× latency win at zero accuracy cost. Dynamic INT8 quantization, which halved model size with a macro-F1 delta of exactly zero — and was slower, about 1.23×, because the int8 GEMM kernel is not faster than fp32 at these matrix sizes. I shipped it anyway for the memory, but I would never credit it with the speedup. The actual speedup came from ONNX Runtime, about 2× over torch, with numerical parity verified to 3.9e-05. And the safety architecture is four layers: a confidence floor so low-certainty predictions never touch the aircraft; declarative validators that reject implausible values rather than clamping them; flight-context interlocks that require voice confirmation for irreversible actions like raising gear below 1000 feet; and fail-safe handling where an unknown aircraft state counts as risky rather than permitted."
+          "text": "Open with the ninety-second version, then continue: On releasing models. A new model only replaces the shipped one if it passes six gates I fixed in advance: new phrasings, old data judged by *the action the plugin would take*, hand-written gold utterances, my real recordings, negatives, and latency. \"Right, refused, or wrong\" matters more than accuracy, because refusing costs a repeat and a wrong action costs the aircraft. When five training runs in a row failed the phrasing gate on *different* sentences each time, I didn't lower the bar; I averaged the weights of three of them, and the average passed every gate. The shipped model is the average of eight runs. On safety. Ten flight-context rules, several of them aware of the phase of flight, hold dangerous commands (gear up on approach, flaps above their speed, engine shutdown in flight, an emergency squawk) until you say \"override\" or repeat it. If a dataref they need is missing, the situation counts as risky. Two commands in one breath are refused, after I found the model was silently doing one of the two, 19 times out of 20. On real flights. Flying it found bugs no unit test would: \"altitude to one thousand\" set 21,000 because \"to\" and \"two\" sound identical; \"one eighty\" was read as 81 and executed. Each became a measured rule. The automated test runner found an X-Plane bug: after one particular aircraft flies on autopilot, three others hold altitude on trim alone until restart. Vimaan now warns about it."
         }
       ],
       "claims": [
         {
           "claim": "Intent accuracy",
-          "value": "98.86%",
-          "safe": "\"98.9% on a held-out test set\"",
+          "value": "99.97% (0.999681)",
+          "safe": "\"99.97% accuracy on held-out phrasings\"",
           "limits": ""
         },
         {
           "claim": "Macro-F1",
-          "value": "0.9669",
-          "safe": "\"0.967 macro-F1\"",
+          "value": "0.9997 (0.999737)",
+          "safe": "\"0.9997 macro-F1\"",
           "limits": ""
         },
         {
           "claim": "Weighted-F1",
-          "value": "0.9886",
-          "safe": "Report alongside macro",
+          "value": "0.9997 (0.999681)",
+          "safe": "Supporting",
           "limits": ""
         },
         {
           "claim": "Cohen's kappa",
-          "value": "0.9863",
-          "safe": "Supporting detail",
+          "value": "0.9997 (0.999672)",
+          "safe": "Supporting",
           "limits": ""
         },
         {
-          "claim": "Slot F1",
-          "value": "0.9910",
-          "safe": "\"0.99 slot F1\"",
+          "claim": "Slot F1 (micro)",
+          "value": "0.99991; P 1.0000, R 0.99982",
+          "safe": "\"0.9999 slot F1\"",
           "limits": ""
         },
         {
-          "claim": "Slot F1",
-          "value": "0.9917",
-          "safe": "Prefer 0.99",
+          "claim": "Gate 1 (per-intent average)",
+          "value": "intent 0.9997, slot F1 0.9999",
+          "safe": "—",
           "limits": ""
         },
         {
-          "claim": "Slot precision / recall",
-          "value": "0.9998 / 0.9823",
-          "safe": "Supporting detail",
+          "claim": "Old data by action",
+          "value": "24,340 right / 872 refused / 2 wrong of 25,214",
+          "safe": "—",
           "limits": ""
         },
         {
-          "claim": "Mean confidence",
-          "value": "0.9915",
-          "safe": "Supporting detail",
+          "claim": "Gold",
+          "value": "127/127; 19/19 fragments not acted on",
+          "safe": "—",
           "limits": ""
         },
         {
-          "claim": "Latency",
-          "value": "5.90 ms mean, 6.14 ms p95",
-          "safe": "\"5.9 ms inference\"",
+          "claim": "Real voice (mine)",
+          "value": "89 / 29 / 0 of 118",
+          "safe": "\"0 wrong actions on 118 real recordings\"",
           "limits": ""
         },
         {
-          "claim": "Training rows",
-          "value": "69,918",
-          "safe": "\"70,000+ label-verified commands\"",
+          "claim": "Real voice held-out",
+          "value": "48 / 9 / 0 of 57",
+          "safe": "—",
           "limits": ""
         },
         {
-          "claim": "Pipeline candidates",
-          "value": "~1.37M",
-          "safe": "\"~1.4M candidate rows filtered to 70,000+\"",
+          "claim": "Negatives refused",
+          "value": "2,239 / 2,240",
+          "safe": "—",
           "limits": ""
         },
         {
-          "claim": "Held-out size",
-          "value": "10,488",
-          "safe": "State as-is",
+          "claim": "Question model intent accuracy",
+          "value": "99.90% (0.999004)",
+          "safe": "\"99.9%\"",
           "limits": ""
         },
         {
-          "claim": "Leakage",
-          "value": "84.9%",
-          "safe": "\"found and fixed 84.9% train/test leakage\"",
+          "claim": "Question model macro-F1",
+          "value": "0.9991 (0.999117)",
+          "safe": "—",
           "limits": ""
         },
         {
-          "claim": "Class imbalance",
-          "value": "79:1",
-          "safe": "State as-is",
+          "claim": "Question model slot F1",
+          "value": "1.0000 (4,691/4,691)",
+          "safe": "—",
           "limits": ""
         },
         {
-          "claim": "Sequence length gain",
-          "value": "p50 10.1 → 7.1 ms",
-          "safe": "\"~1.4×\"",
+          "claim": "Question gate",
+          "value": "0.9990 / 1.0000; 20/20 gold; 96/96 not answered; 6,381/6,386 declined; p95 7.2 ms",
+          "safe": "—",
           "limits": ""
         },
         {
-          "claim": "INT8 size",
-          "value": "−48.0%",
-          "safe": "\"halved model size\"",
+          "claim": "Model inference, as shipped",
+          "value": "4.89 ms mean, p50 4.66, p95 6.76",
+          "safe": "\"~5 ms inference\"",
           "limits": ""
         },
         {
-          "claim": "INT8 accuracy delta",
-          "value": "0.0000 macro-F1",
-          "safe": "State as-is",
-          "limits": ""
-        },
-        {
-          "claim": "INT8 latency",
-          "value": "1.23× slower",
-          "safe": "\"for memory, at a small latency cost\"",
-          "limits": ""
-        },
-        {
-          "claim": "ONNX speedup (v10)",
-          "value": "2.67× mean",
-          "safe": "Historical",
-          "limits": ""
-        },
-        {
-          "claim": "ONNX speedup (v11)",
-          "value": "~2.0×",
-          "safe": "\"2× over torch\"",
+          "claim": "Model inference, ONNX",
+          "value": "2.89 ms mean, p50 2.73, p95 3.98",
+          "safe": "\"2.9 ms on ONNX Runtime\"",
           "limits": ""
         },
         {
           "claim": "ONNX parity",
-          "value": "3.9e-05 max logit diff",
-          "safe": "\"parity verified to 3.9e-05\"",
+          "value": "2,000/2,000 intent agreement; max logit diff 1.72e-05 / 1.54e-04",
+          "safe": "\"parity verified\"",
           "limits": ""
         },
         {
-          "claim": "Cumulative latency",
-          "value": "51.3 → 5.90 ms",
-          "safe": "\"~9× faster\"",
+          "claim": "ONNX speedup",
+          "value": "2.09× over fp32 torch",
+          "safe": "\"2× over PyTorch\"",
           "limits": ""
         },
         {
-          "claim": "MPS speedup",
-          "value": "15.8 min vs ~1.5–2 h",
-          "safe": "Supporting detail",
+          "claim": "int8 vs fp32",
+          "value": "4.94 vs 6.17 ms mean (~1.25×)",
+          "safe": "Supporting",
           "limits": ""
         },
         {
-          "claim": "Test suite",
-          "value": "284 tests, ~7.8 s",
-          "safe": "State as-is",
+          "claim": "Full NLU step",
+          "value": "mean 7.60, p50 5.07, p95 17.83 ms",
+          "safe": "Explain if asked",
           "limits": ""
         },
         {
-          "claim": "Slot F1 progression",
-          "value": "0.72 → 0.99",
-          "safe": "Describe the progression, note the sets",
+          "claim": "Gate latency",
+          "value": "p95 21.8 ms (bar 25)",
+          "safe": "Don't quote as model latency",
           "limits": ""
         },
         {
-          "claim": "Real-speech accuracy",
-          "value": "—",
-          "safe": "No claim exists",
+          "claim": "Speech end → action",
+          "value": "p50 330 ms",
+          "safe": "\"330 ms from end of speech to action\"",
+          "limits": ""
+        },
+        {
+          "claim": "Recognition after key-up",
+          "value": "2–3 ms (1.3 ms median in G.5)",
+          "safe": "—",
+          "limits": ""
+        },
+        {
+          "claim": "Plugin cost per frame",
+          "value": "≤ 0.41 ms, 0 stalls",
+          "safe": "\"<0.5 ms per frame\"",
+          "limits": ""
+        },
+        {
+          "claim": "ATCOSIM wrong actions",
+          "value": "202 → 29 of 2,552 (7.9% → 1.1%)",
+          "safe": "\"cut wrong actions 7.9% → 1.1%\"",
+          "limits": ""
+        },
+        {
+          "claim": "Kokoro wrong actions",
+          "value": "0.7% clean; 5.2% → 4.8% noisy room",
+          "safe": "—",
+          "limits": ""
+        },
+        {
+          "claim": "Calibration AUROC",
+          "value": "0.53 controllers; 0.62 Kokoro",
+          "safe": "\"confidence couldn't flag errors (AUROC 0.53)\"",
+          "limits": ""
+        },
+        {
+          "claim": "Errors at ≥ 0.99 confidence",
+          "value": "199 of 202",
+          "safe": "—",
+          "limits": ""
+        },
+        {
+          "claim": "Recognizer comparison",
+          "value": "Vosk 88/28/2 at 1.3 ms; Whisper small 92/26/0 at 1.4 s",
+          "safe": "\"benchmarked 7 recognizers\"",
+          "limits": ""
+        },
+        {
+          "claim": "Wake word",
+          "value": "12/12 generated; 0 false on 4.4 h ATC + 1,883 of my clips; mine 144/145",
+          "safe": "—",
+          "limits": ""
+        },
+        {
+          "claim": "VAD vs loudness",
+          "value": "111/126 vs 0/126 at 737 level, built-in mic",
+          "safe": "—",
+          "limits": ""
+        },
+        {
+          "claim": "My voice checks",
+          "value": "T2 16/17; T3 51/4/0 of 55; T4 46/50, 0 acted; L.1 77/77; L.4 90/90; L.5 144/145",
+          "safe": "—",
+          "limits": ""
+        },
+        {
+          "claim": "Sim sweep",
+          "value": "103/108, 0 wrong actions, ~6 h",
+          "safe": "\"103/108 runs, zero wrong actions\"",
+          "limits": ""
+        },
+        {
+          "claim": "Tier results in sim",
+          "value": "T1 121/121; T2 95/95; T3 127/127; q2 148/148",
+          "safe": "—",
+          "limits": ""
+        },
+        {
+          "claim": "Unit tests",
+          "value": "4,025 (4,024 pass, 1 skip, ~42 s)",
+          "safe": "\"~4,000 tests\"",
+          "limits": ""
+        },
+        {
+          "claim": "Training rows",
+          "value": "159,720",
+          "safe": "\"160K\"",
+          "limits": ""
+        },
+        {
+          "claim": "Training throughput",
+          "value": "15 → 26.6 steps/s (12.6 → 21.2 with clipping)",
+          "safe": "Supporting",
+          "limits": ""
+        },
+        {
+          "claim": "Code",
+          "value": "plugin 6,273 lines; package 39 modules / 15,324 lines; simtest 6,376 lines",
+          "safe": "Supporting",
+          "limits": ""
+        },
+        {
+          "claim": "Authorship",
+          "value": "99.4% of 65,575 Python lines; 125/125 commits since Aug 23",
+          "safe": "\"designed and built\"",
           "limits": ""
         }
       ],
       "prohibitions": [
+        "Never act (273 of ~700 would have)",
+        "Never acted on",
+        "Never acts",
         "Never appear",
-        "Never applied",
-        "Never asked for",
-        "Never be compressed into",
-        "Never be made:",
+        "Never appear in training; the basis of the test split",
+        "Never as shipped",
         "Never be used for real flight operations",
-        "Never been",
-        "Never been asked to handle them",
-        "Never been recorded",
-        "Never been recorded, so the",
-        "Never been recorded, so the microphone-to-command path has no end-to-end measurement",
-        "Never block",
-        "Never built",
+        "Never by name, because add-ons reuse ICAO codes and an unloaded aircraft's commands st",
+        "Never by name: add-ons reuse ICAO codes, and an unloaded aircraft's commands stay regi",
         "Never called",
-        "Never called from production",
-        "Never called from the",
         "Never called in production",
-        "Never coasting on memorization",
+        "Never change the sim",
+        "Never changed unasked",
+        "Never clamp",
+        "Never clamped",
+        "Never clamped (",
+        "Never clipped",
+        "Never clipped and opening the device (85 ms on CoreAudio) never lands on a press",
+        "Never clipped; no device-open hitch",
         "Never coasting on memorization; the measurement was untrustworthy",
-        "Never coasting;",
-        "Never committed, but",
-        "Never confirmed by a network check",
-        "Never contained",
-        "Never credit INT8 with speedup",
-        "Never credit it with the speedup",
-        "Never have failed",
-        "Never implemented",
-        "Never looked and reported the leaky",
+        "Never committed, revoked, file deleted",
+        "Never credited with a speedup",
+        "Never existed (JSON over pipes since Oct; in-process before)",
+        "Never fail",
+        "Never flown",
+        "Never for training",
+        "Never in git",
+        "Never inside a number or a phrase from any template) where both halves are whole comma",
+        "Never learned from: 2,552 commands from 10 real controllers, 28 synthetic voices clean",
+        "Never left engaged, even if the plugin stops mid-start",
+        "Never loads here)",
+        "Never loads into X-Plane",
+        "Never loads into X-Plane; per-frame cost is under 0",
+        "Never loads into the simulator's process",
+        "Never lowered a bar to pass a model",
+        "Never lowered the gear",
+        "Never lowered the gear (19 of 20 pairs)",
+        "Never made on the test",
         "Never measured",
-        "Never needed",
+        "Never on my own",
+        "Never on the ground or in the last 100 ft:",
+        "Never open the entry on a detail like the leakage fix",
         "Never overwrites",
-        "Never present it as voice-command accuracy",
-        "Never produce",
-        "Never ran it",
         "Never reached the tokenizer",
-        "Never run; the 11M-parameter expectation is a hypothesis",
-        "Never saw during training or early",
-        "Never saw in training or early stopping",
-        "Never saw those 10,488 rows, and it handles them at 98",
-        "Never saw those rows in",
-        "Never say 89,000 — that was the pre-v11 set including the word-form augmentation that",
+        "Never read exactly 0 (128 readings on altitude hold, three full flights unflagged); af",
+        "Never run · two commands refused not done · no conversational copilot · macOS only · n",
+        "Never run; that's a hypothesis, not a result",
+        "Never run; the smaller-model hypothesis is untested",
+        "Never said, and some actions have no undo",
+        "Never saw, phrased in ways it never saw",
         "Never seen",
+        "Never seen in training",
+        "Never seen: 99",
+        "Never sent to a model",
+        "Never sent to a model, so a misrecognized reply can't become a different command",
+        "Never sent to the model, and",
         "Never sole engineer",
-        "Never split, no",
-        "Never stalls the sim",
-        "Never sub-500 ms, never 89,000 rows, never real-speech accuracy, never INT8 as a speed",
-        "Never touches the",
+        "Never stall",
+        "Never stalled the sim",
+        "Never test:",
+        "Never the same ones",
+        "Never to the aircraft's name",
         "Never trained on",
-        "Never tuned",
-        "Never tuned; no class weighting applied",
-        "Never wired"
+        "Never trained on: 1",
+        "Never tried",
+        "Never tried; low priority",
+        "Never tuned, because the residual slot errors turned out to be inference-side, not mod",
+        "Never turn it on",
+        "Never used to steer",
+        "Never used to steer anything: v28",
+        "Never weighted",
+        "Never write (Section 7"
       ]
     }
   ]

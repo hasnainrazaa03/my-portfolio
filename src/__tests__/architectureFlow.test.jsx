@@ -23,7 +23,7 @@ describe('the Vimaan runtime diagram', () => {
     expect(ArchitectureSchema.safeParse(diagram).success).toBe(true);
   });
 
-  it('puts every stage inside the thread that runs it', () => {
+  it('puts every stage inside the process that runs it', () => {
     render(<ArchitectureFlow diagram={diagram} />);
     for (const lane of diagram.lanes) {
       const region = screen.getByRole('region', { name: lane.label });
@@ -33,9 +33,9 @@ describe('the Vimaan runtime diagram', () => {
     }
   });
 
-  it('names the one thing that crosses between threads', () => {
+  it('names the one thing that crosses between the two processes', () => {
     render(<ArchitectureFlow diagram={diagram} />);
-    expect(screen.getByText(/queue\.Queue — the only thing the two threads share/)).toBeInTheDocument();
+    expect(screen.getByText(/JSON lines over stdin and stdout: the only thing the two processes share/)).toBeInTheDocument();
   });
 
   it('labels every arrow with what it carries', () => {
@@ -46,34 +46,40 @@ describe('the Vimaan runtime diagram', () => {
     }
   });
 
-  it('shows all four guards, each with its condition and outcome', () => {
+  // The decision order of VIMAAN_MASTER.md section 4.6-4.7.
+  const GUARDS = [
+    'Question?',
+    'One command at a time',
+    'Confidence floor',
+    'Refusal rules',
+    'Can this aircraft do it?',
+    'Safety rules',
+  ];
+
+  it('shows all six guards, in order, each with its condition and outcome', () => {
     const { container } = render(<ArchitectureFlow diagram={diagram} />);
     const exits = diagram.lanes.flatMap((l) => l.stages).filter((s) => s.exit);
-    expect(exits.map((s) => s.label)).toEqual([
-      'Confidence floor',
-      'Actionable intent?',
-      'Safety interlocks',
-      'Slot validation',
-    ]);
+    expect(exits.map((s) => s.label)).toEqual(GUARDS);
     for (const s of exits) {
       expect(container.textContent).toContain(`Stops here if ${s.exit.when}`);
       expect(container.textContent).toContain(s.exit.outcome);
     }
   });
 
-  it('keeps every guard BEFORE the stage that commands the simulator', () => {
+  it('keeps every guard BEFORE the stage that acts on the simulator', () => {
     // The order is the safety argument: nothing reaches the aircraft without
     // passing every guard.
     const stages = diagram.lanes.flatMap((l) => l.stages).map((s) => s.label);
-    const command = stages.indexOf('Command the simulator');
-    for (const guard of ['Confidence floor', 'Actionable intent?', 'Safety interlocks', 'Slot validation']) {
-      expect(stages.indexOf(guard), guard).toBeLessThan(command);
-    }
+    const act = stages.indexOf('Validate + act');
+    expect(act).toBeGreaterThan(-1);
+    for (const guard of GUARDS) expect(stages.indexOf(guard), guard).toBeLessThan(act);
   });
 
-  it('makes no latency claim — the path has never been measured end to end', () => {
+  it('states only the times the master records as measured', () => {
+    // 300 ms of pre-roll (section 4.2) and under 0.5 ms a frame in the plugin
+    // (section 1.2). Anything else is a number nobody measured.
     const all = JSON.stringify(diagram);
-    expect(all).not.toMatch(/\b\d+\s?ms\b|latency|milliseconds/i);
+    expect(all.match(/\d+(\.\d+)?\s?ms\b/g)).toEqual(['300 ms', '0.5 ms']);
   });
 });
 

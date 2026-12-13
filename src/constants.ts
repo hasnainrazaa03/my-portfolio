@@ -26,6 +26,10 @@ export const PERSONAL_INFO: PersonalInfo = {
   bioHeadline: "Lucknow native. Orbiting between code, tea, and whatever rabbit hole currently has gravitational pull.",
   bioStory: "I'm the kind of person who finds debugging weirdly satisfying and spends three hours perfecting a CSS animation that no one will notice. The way you do anything is the way you do everything, so whether I'm building ML models, brewing the perfect cup of tea in true Lucknow style, or falling into a 2 AM reel rabbit hole, I'm doing it with full attention. I oscillate between deep focus and beautiful chaos. I game, I read, I build, I scroll. But whatever I'm doing, I'm doing it right.",
   email: "razam@usc.edu",
+  // The one public graduation date is Dec 2027 (EDUCATION), so availability
+  // names internships only. Update both together.
+  availability: "Summer 2027 internships",
+  location: "Los Angeles, CA",
   socials: {
     github: "https://github.com/hasnainrazaa03",
     linkedin: "https://linkedin.com/in/hasnainraza03",
@@ -34,7 +38,7 @@ export const PERSONAL_INFO: PersonalInfo = {
 };
 
 export const STATS: Stat[] = [
-  { target: 500, label: "Total Commits", suffix: "+", icon: 'git-branch' },
+  { target: 1000, label: "Total Commits", suffix: "+", icon: 'git-branch' },
   { target: 10, label: "Projects Built", suffix: "+", icon: 'rocket' },
   { target: 3, label: "Years Experience", suffix: "+", icon: 'briefcase' },
   { target: 6, label: "Pro Languages", suffix: "+", icon: 'code' }
@@ -47,12 +51,12 @@ export const STATS: Stat[] = [
  */
 export const NOW: Now = {
   // ISO date — shown next to the heading so visitors know how fresh this is.
-  updated: "2026-05-20",
+  updated: "2026-12-13",
   items: [
-    { emoji: "🎓", text: "Finishing my second semester of MSCS at USC" },
-    { emoji: "🛠️", text: "Building Project Vimaan — voice copilot for X-Plane" },
-    { emoji: "📚", text: "Studying advanced ML systems & distributed training" },
-    { emoji: "🌎", text: "Based in Los Angeles, CA — open to summer 2026 internships" }
+    { emoji: "🎓", text: "Finishing my third semester of MSCS at USC" },
+    { emoji: "🛠️", text: "Shipped Project Vimaan v0.2.0 — an offline voice copilot for X-Plane 12" },
+    { emoji: "🩺", text: "Building PeakRoutine — AI health coaching against each user's own baseline" },
+    { emoji: "🌎", text: "Based in Los Angeles, CA — open to Summer 2027 internships" }
   ]
 };
 
@@ -66,7 +70,7 @@ export const EDUCATION: Education[] = [
     period: "Aug 2025 - Dec 2027 (Expected)",
     focus: "software",
     gpa: "3.67 / 4.0", 
-    coursework: "Analysis of Algorithms (CSCI570), Computer Networks (EE450), Programming Systems Design (CSCI455), Database Systems (CSCI585)",
+    coursework: "Machine Learning, Operating Systems, Analysis of Algorithms (CSCI570), Database Systems (CSCI585), Programming Systems Design (CSCI455), Computer Networks (EE450)",
     image: "/USC.png",
     url: "https://www.usc.edu/" 
   },
@@ -104,7 +108,6 @@ export const PROJECTS: Project[] = [
     category: "AI/ML",
     status: "In Progress",
     description: "An AI health platform that scores sleep, movement and nutrition from wearable biometrics and coaches against each user's own baseline.",
-    longDescription: "PeakRoutine turns raw wearable biometrics into something a person can act on. I built the LLM layer — natural-language meal logging, vision-based photo recognition of meals, and six coaching personas that are grounded in the user's own history rather than generic advice. The analytics underneath are the part I care most about: 7 acute pattern detectors and 8 chronic risk-trajectory models that score against rolling per-user baselines instead of population thresholds, because a resting heart rate that is unremarkable for one person is a real signal for another. Deviations are flagged with Z-score anomaly detection and CUSUM change-point detection. Feeding all of that is a 7-provider wearable ingestion platform with Svix HMAC-verified webhooks, event deduplication and idempotent upserts, so a replayed or out-of-order webhook cannot corrupt a baseline. I also owned the Android bring-up to Health Connect and Samsung Health. It reached #4 Product of the Day on Product Hunt.",
     images: ["/peakroutine-app.jpg"],
     techStack: ["Claude", "FastAPI", "Spring Boot", "Python", "Health Connect", "Svix", "Android"],
     links: { github: null, demo: "https://www.peakroutinehealth.com/" }
@@ -114,29 +117,30 @@ export const PROJECTS: Project[] = [
     title: "Project Vimaan",
     category: "AI/ML",
     status: "In Progress",
-    description: "An NLU-driven voice command co-pilot integrated into the X-Plane flight simulator.",
-    longDescription: "Project Vimaan is an AI-powered natural language understanding system designed to control the X-Plane flight simulator through voice commands. I engineered a schema-driven data generation pipeline that produced structured, labeled command examples using transformer-based paraphrasing (Pegasus, FLAN-T5). I fine-tuned a DistilBERT-based joint intent-and-slot model, used dynamic INT8 quantization to cut its memory footprint, and exported it to ONNX Runtime for inference. Inside the X-Plane plugin, blocking microphone capture and speech recognition run on a worker thread that hands each command to the simulator's main thread through a thread-safe queue, so the simulator never stalls, and every accepted command is read back aloud.",
+    description: "An offline voice copilot for X-Plane 12: offline speech, a joint intent-and-slot model, flight-context safety rules, and a check of the sim after every action.",
     images: ["/Xplane.jpg", "/Xplane2.jpg"],
     techStack: [
       "Python",
       "PyTorch",
       "Hugging Face Transformers",
       "DistilBERT",
-      "Joint Intent-Slot Modeling",
-      "Schema-Driven Data Generation",
-      "Pegasus",
-      "FLAN-T5",
+      "Joint Intent & Slot Model",
       "Transformer Fine-Tuning",
-      "Model Quantization (INT8)",
-      "NLU Pipeline Architecture",
-      "X-Plane SDK",
-      "XPPython3",
-      "Thread-safe Worker Queue",
+      "Synthetic Data Generation",
+      "Template-Holdout Evaluation",
+      "Model Averaging",
+      "Dynamic INT8 Quantization",
+      "ONNX Runtime",
+      "Vosk (Offline Speech Recognition)",
+      "Silero VAD",
       "Text-to-Speech (TTS)",
-      "NumPy",
-      "Pandas",
-      "Git",
-      "ONNX Runtime"
+      "X-Plane 12 SDK",
+      "XPPython3",
+      "Multiprocessing (JSON-lines IPC)",
+      "FastAPI",
+      "pytest",
+      "GitHub Actions",
+      "Git"
     ],
     links: { github: "https://github.com/hasnainrazaa03/Project-Vimaan", demo: null },
   },
@@ -145,20 +149,21 @@ export const PROJECTS: Project[] = [
     title: "Numerical Investigation of Store Separation from a Rectangular Cavity",
     category: "Aerospace",
     status: "Completed",
-    description: "Transient CFD study of weapons-bay store separation dynamics with a physics-based 6-DOF solver.",
-    longDescription: "This project focused on modeling store separation dynamics from a rectangular weapons-bay cavity (L/D = 5). I developed a C-based 6-degree-of-freedom (6-DOF) solver as a user-defined function in ANSYS Fluent to simulate gravity-driven trajectories at subsonic conditions. Using PyFluent, I automated transient CFD simulations with a k-ω SST turbulence model on an overset mesh to accurately capture unsteady aerodynamic loads during separation. I also built MATLAB-based post-processing pipelines to analyze terabyte-scale simulation outputs, generate 3D trajectory visualizations, and validate separation safety criteria. The work combined physics-based simulation, automation, and statistical validation to ensure reliable aerodynamic predictions.",
+    description: "Transient CFD study of store separation from a weapons-bay cavity: ~200 automated six-degree-of-freedom simulations and 1.2 TB+ of aerodynamic data.",
     images: [
       "/DRDO1.png"
     ],
     techStack: [
       "ANSYS Fluent",
       "PyFluent Automation",
-      "6-DOF Solver (C UDF)",
       "Transient CFD",
       "Overset Mesh",
+      "6-DOF Store Motion",
       "k-ω SST Turbulence Model",
-      "MATLAB Post-Processing",
+      "HPC Batch Execution",
+      "Multivariate Regression",
       "Z-score Outlier Detection",
+      "MATLAB Post-Processing",
       "3D Trajectory Visualization",
       "Python",
       "Git"
@@ -173,8 +178,7 @@ export const PROJECTS: Project[] = [
     title: "Manzil Recipe Vault",
     category: "Full-Stack Web",
     status: "Completed",
-    description: "A recipe-sharing web app with a hardened API: strict schemas on every route, server-side sanitization, and a recipe import guarded against request forgery.",
-    longDescription: "Manzil Recipe Vault is a recipe-sharing web app: a React and TypeScript front end on Vercel, an Express and MongoDB API on Render, and Firebase sign-in. The API owns data and authorization. Every protected route runs a rate limiter, verifies the Firebase ID token with firebase-admin, and replaces the request body with the output of a strict Zod schema, so fields the form never sends cannot reach the database and the author always comes from the verified token. Rich text written in TipTap is sanitized on the server against a tag allowlist, and again with DOMPurify when it is shown. Images go straight from the browser to Cloudinary with a signature the API mints for the user's folder and allowed formats. Importing a recipe from a link needed the most care, because a server that fetches user-supplied URLs can be pointed at internal addresses: the fetcher refuses any private, loopback, link-local or reserved address, re-checks every redirect hop, and caps time, size and redirects. Rating and comment counters update in single atomic MongoDB writes, which fixed counters that drifted under parallel requests. It also has collections, follows, recipe version history, a meal planner, debounced search with filters, and a Gemini tidy-up assistant that is not allowed to invent quantities.",
+    description: "A recipe-sharing web app with a hardened API: strict schemas on every endpoint that accepts input, server-side sanitization, and a recipe import guarded against request forgery.",
     images: [
       "/manzil-recipe-vault.jpg"
     ],
@@ -209,7 +213,6 @@ export const PROJECTS: Project[] = [
     category: "Full-Stack Web",
     status: "Personal project",
     description: "A full-stack expense tracker for international students, with integer-cent money storage, an offline queue with idempotent replay, and Gemini-assisted statement import.",
-    longDescription: "Orbit (formerly USC Ledger) is an expense tracker I built for international students at USC: expenses, budgets and tuition installment plans, in dollars and rupees. It is React and TypeScript on the front, with Express, Prisma and MongoDB behind it. Money correctness came first. Amounts are stored as integer cents; existing records were migrated from floating-point dollars with an idempotent pipeline; and splits hand out leftover cents, so an installment plan always adds back up. Foreign amounts convert to USD in the browser with Frankfurter exchange rates, and each record keeps its original amount and currency. Expenses entered offline wait in an IndexedDB queue and replay on reconnect with an idempotency key, so a retry returns the existing row instead of a duplicate. Budget and semester saves send the complete desired state for the server to reconcile. They first ran inside a database transaction, but on Atlas over Render's network the commit acknowledgement sometimes failed after the writes had landed, so I made the operation idempotent and removed the transaction. Google Gemini turns bank-statement PDFs and receipt photos into rows the user reviews before anything is imported, with every field checked against allowlists. Sessions are JWTs in httpOnly cookies with double-submit CSRF protection, email OTP verification and account lockout.",
     images: [
       "/orbit-expense-tracker.jpg"
     ],
@@ -234,9 +237,8 @@ export const PROJECTS: Project[] = [
     ],
     links: {
       github: "https://github.com/hasnainrazaa03/intelligent-expense-tracker",
-      // The Vercel deployment returns 404 (checked 2026-09-14); no live link
-      // until it is back.
-      demo: null
+      // Back up: the Vercel deployment now redirects here (checked 2026-12-13).
+      demo: "https://www.orbitexpense.me/"
     },
   },
   {
@@ -245,7 +247,6 @@ export const PROJECTS: Project[] = [
     category: "Aerospace",
     status: "Completed",
     description: "CFD-based study of turbulent wake interactions and their impact on airfoil aerodynamic performance.",
-    longDescription: "This project investigated how vortices generated by a leading NACA 0012 airfoil influence the aerodynamic performance of a trailing NACA 4412 airfoil. Using ANSYS Fluent with PyFluent automation, I simulated turbulent wake interactions and analyzed variations in lift and drag coefficients under different flow conditions. I developed automated Python scripts to extract aerodynamic coefficients and generate performance plots, enabling quantitative comparison of wake-induced performance degradation. The project emphasized aerodynamic modeling, simulation automation, and structured post-processing.",
     images: [
       "/CFDNACA.jpg"
     ],
@@ -269,7 +270,6 @@ export const PROJECTS: Project[] = [
   category: "AI/ML",
   status: "Completed",
   description: "Research project exploring Vision Transformer architectures for 3D brain tumor segmentation in the BraTS 2021 Challenge.",
-  longDescription: "This project focused on training and evaluating Vision Transformer-based architectures for volumetric brain tumor segmentation as part of the BraTS 2021 Challenge, where our team placed #4 out of 200+ teams. The work emphasized architectural experimentation for 3D medical imaging, including volumetric patching strategies, normalization pipelines, and transformer-based attention mechanisms for capturing global spatial context. I also explored FEM-inspired refinement ideas to improve structural consistency of segmentation outputs. The project was research-oriented and centered on model design, training stability, and volumetric representation learning.",
   images: ["/ViT2.jpg", "/ViT.png"],
   techStack: [
     "Python",
@@ -291,20 +291,17 @@ export const PROJECTS: Project[] = [
   title: "RVSAT-1 (Team Antariksh)",
   category: "Aerospace",
   status: "Completed",
-  description: "2U CubeSat mission launched onboard ISRO's PSLV C-60, contributing to design and systems engineering.",
-  longDescription: "RVSAT-1 is a 2U CubeSat developed as part of Team Antariksh and successfully launched in December 2024 onboard ISRO’s PSLV C-60 mission. I contributed to CAD modeling, structural design, and subsystem-level integration, ensuring mechanical compatibility and mission readiness. Beyond engineering, I played a leadership role within a 100+ member team, coordinating across subsystems and contributing to sponsorship, outreach, and overall project execution. The experience strengthened my systems-level thinking by bridging hardware constraints, simulation, and large-team coordination.",
+  description: "Team Antariksh's 2U CubeSat, which flew on ISRO's PSLV-C60 in December 2024; I worked on its structures and led the programme through its design phase.",
   images: [
     "/RVSAT.png"
   ],
   techStack: [
-    "CubeSat Design",
-    "CAD Modeling",
-    "Structural Simulation",
+    "CubeSat Structures (SMD)",
     "Systems Engineering",
-    "Mission Integration",
+    "ISRO Announcement of Opportunity",
     "Subsystem Coordination",
     "Aerospace Project Management",
-    "PSLV C-60 Launch"
+    "Sponsorship & Procurement"
   ],
   links: { github: null, demo: "https://www.teamantariksh.in/rvsat/" }
 },
@@ -313,21 +310,17 @@ export const PROJECTS: Project[] = [
   title: "ReSOLV-1 (Team Antariksh)",
   category: "Aerospace",
   status: "Completed",
-  description: "Multi-year high-power sounding rocket development program combining flight systems engineering and team leadership.",
-  longDescription: "As part of Team Antariksh, I contributed to the development of multiple high-power sounding rockets across iterative design cycles. I worked on flight systems engineering, including programming Arduino-based microcontrollers in C++ to capture dynamic telemetry data during powered flight. The program involved aerodynamic modeling, structural design, recovery systems, and propulsion integration. In addition to technical work, I played a leadership role within a 100+ member team, coordinating across subsystems, supporting sponsorship initiatives, and contributing to overall project execution. The experience strengthened my understanding of end-to-end aerospace system development under real launch constraints.",
+  description: "Team Antariksh's RESOLV sounding-rocket programme: I worked in its Aerodynamics subsystem and later led it as Project Manager through its design phase.",
   images: [
     "/insight1.jpg"
   ],
   techStack: [
-    "Rocket Systems Engineering",
-    "Arduino (C++)",
-    "Flight Telemetry",
-    "Avionics Integration",
+    "Rocket Aerodynamics",
     "Aerodynamic Modeling",
-    "Structural Design",
-    "Recovery Systems",
-    "Propulsion Integration",
+    "Systems Engineering",
+    "Aerospace Project Management",
     "Cross-functional Team Leadership",
+    "Sponsorship & Procurement",
     "Project Coordination"
   ],
   links: { github: null, demo: "https://www.teamantariksh.in/resolv/" }
@@ -360,24 +353,24 @@ export const ACHIEVEMENTS: Achievement[] = [
     year: "2022",
     title: "B.E. in Aerospace — 9.10 / 10.0 CGPA (3.86 / 4.0)",
     issuer: "RV College of Engineering",
-    detail: "Graduated with distinction; thesis on CFD-driven nozzle optimisation.",
+    detail: "Silver Medalist; graduated with distinction. Final-semester major project: the DRDO store-separation CFD study.",
     url: null,
   },
   {
     category: "Project",
-    year: "2024",
-    title: "Project Vimaan — voice copilot for X-Plane",
+    year: "2026",
+    title: "Project Vimaan v0.2.0 — offline voice copilot for X-Plane 12",
     issuer: "Independent",
-    detail: "End-to-end ASR → intent → autopilot agent prototype for flight simulators.",
-    url: "https://github.com/hasnainrazaa03",
+    detail: "Offline speech, a joint intent-and-slot model and flight-context safety rules; its models are released under Apache 2.0 with model cards.",
+    url: "https://github.com/hasnainrazaa03/Project-Vimaan",
   },
   {
     category: "Leadership",
-    year: "2021",
-    title: "Lead — Project RESOLV, Team Antariksh",
+    year: "2022",
+    title: "Project Manager — Team Antariksh",
     issuer: "RV College of Engineering",
-    detail: "Coordinated a multidisciplinary student team building a hybrid rocket motor.",
-    url: "https://www.teamantariksh.in/resolv/",
+    detail: "Led the satellite and sounding-rocket programmes of a 100+ member multidisciplinary student space team through their design and foundation phase.",
+    url: "https://www.teamantariksh.in/",
   },
   {
     category: "Certification",
@@ -390,7 +383,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     category: "Open Source",
     year: "2026",
-    title: "500+ commits this year",
+    title: "1,000+ commits in 2026",
     issuer: "GitHub",
     detail: "Active contributor across personal ML, aerospace, and portfolio repos.",
     url: "https://github.com/hasnainrazaa03",
@@ -423,7 +416,7 @@ export const SKILLS: SkillGroup[] = [
       { name: "NLP", level: "Intermediate", pct: 70, icon: 'message-square-text' },
       { name: "Scikit-learn", level: "Expert", pct: 85, image: "/icons/scikitlearn.svg" },
       { name: "Transformers", level: "Advanced", pct: 90, icon: 'layers' },
-      { name: "LLM Fine-Tuning", level: "Advanced", pct: 88, icon: 'sliders-horizontal' },
+      { name: "Transformer Fine-Tuning", level: "Advanced", pct: 88, icon: 'sliders-horizontal' },
       { name: "Prompt Engineering", level: "Advanced", pct: 90, icon: 'sparkles' },
       { name: "Hugging Face", level: "Advanced", pct: 88, image: "/icons/huggingface.svg" }
     ]
@@ -480,13 +473,14 @@ export const EXPERIENCE: Experience[] = [
     role: "AI Software Engineer Intern",
     company: "Sunbase Data",
     period: "May 2026 - Aug 2026",
-    focus: "ai", // YOLO detection and a RAG sales agent
+    focus: "ai", // YOLO detection, a RAG sales agent and a sales-call pipeline
     location: "Orlando, FL (Remote)",
     logo: "/sunbase.png",
     description: [
       "Fine-tuned Ultralytics YOLO11 for multi-class roof-damage detection across 4 defect types on 5-7K annotated instances drawn from ~2,000 aerial and ground-level roof images, and served it from a containerized FastAPI microservice.",
       "Lifted the detector's mAP@50 from 0.61 to 0.69 by mining shadows, vents and solar-panel edges back as hard negatives, after isolating them as the dominant false-positive sources via per-class precision/recall and confidence-threshold analysis.",
-      "Extended the team's GPT-4-class sales agent with LangChain RAG over Pinecone, adding conversation-history query rewriting and function-calling CRM tools for lead capture; validated on a 120-scenario suite with out-of-scope cases."
+      "Extended the team's GPT-4-class sales agent with LangChain RAG over Pinecone, adding conversation-history query rewriting and function-calling CRM tools for lead capture; validated on a 120-scenario suite with out-of-scope cases.",
+      "Built the conversation-intelligence pipeline over 100+ recorded sales calls (75+ hours), running transcription and sentiment scoring on async Spring Boot workers with database-persisted job state and bounded retries, so a stalled job can be retried in place."
     ]
   },
   {
@@ -498,60 +492,59 @@ export const EXPERIENCE: Experience[] = [
     location: "Bengaluru, India",
     logo: "/Deloitte.png",
     description: [
-      "Designed and developed a Pega PRPC-based SaaS workflow platform automating customer creation and modification processes across 35+ countries, orchestrating downstream REST APIs across 20,000+ customer transactions over the engagement.",
-      "Engineered a REST API orchestration layer integrating multiple enterprise services for validation, approval routing, and legacy system communication, improving system reliability and latency.",
-      "Validated performance gains by applying a Welch two-sample t-test on processing-time datasets, confirming a statistically significant 44% latency reduction.",
-      "Built 100+ ServiceNow business intelligence reports consolidated into 3 interactive dashboards for real-time KPI tracking and SLA monitoring.",
-      "Developed LLM orchestration pipelines using few-shot and chain-of-thought prompting, integrating RLHF-driven feedback loops to improve alignment with human-annotated labels.",
-      "Standardized data governance workflows for enterprise LLM training datasets, implementing automated quality checks and PII-masking filters to reduce data preparation overhead by 30%."
+      "Automated customer onboarding for a Fortune 500 consumer-goods client in Pega PRPC, replacing a 16-day manual process with decision-tree routing across tax, credit and legal approvals and cutting it to 2.5 days, over 7,500 customer creations and 12,500 modifications in 35+ countries.",
+      "Designed the REST orchestration layer that propagates validated master records from Pega into Informatica MDM and SAP at p95 under 2 s, with exponential-backoff retries and an exception queue that keeps bad records out of the workflow.",
+      "Validated the resulting 44% latency reduction with a Welch two-sample t-test over 2,500+ before/after processing-time samples (p = 0.003), chosen for the sharply unequal variance before and after automation.",
+      "Built 100+ parameterized ServiceNow reports feeding 3 dashboards from ~20 reusable SQL templates, with SLA logic that excludes pause time, tracks mid-resolution priority changes and applies business-hours rules by severity.",
+      "Replaced manual intake triage with few-shot LLM classification that routes free-text requests into the 5 change types that set the approval chain, reaching 92% agreement with human annotators through an error-driven prompt-refinement loop.",
+      "Built the preprocessing pipeline feeding that classifier, with automated quality checks, Z-score outlier filtering and PII masking, cutting data-preparation effort by about 30%."
     ]
   },
   {
     id: 4,
-    role: "Research Intern",
+    role: "Research Intern (Part-time)",
     company: "Defence Research and Development Organisation (DRDO)",
     period: "Jan 2022 - Aug 2022",
     focus: "aerospace", // store-separation CFD
     location: "Bengaluru, India",
     logo: "/DRDO.png",
     description: [
-      "Led a 4-member team investigating weapons-bay store separation dynamics (L/D = 5), developing a C-based 6-DOF solver as a user-defined function in ANSYS Fluent to simulate gravity-driven release trajectories.",
-      "Automated transient CFD pipelines using PyFluent with a k-ω SST turbulence model on an overset mesh, generating large-scale aerodynamic datasets for downstream modeling and analysis.",
-      "Applied linear regression to correlate lift and drag coefficients with separation trajectories, identifying key aerodynamic predictors for release stability.",
-      "Implemented Z-score outlier detection and statistical filtering to ensure high-integrity pressure and velocity datasets prior to regression analysis.",
-      "Built MATLAB-based post-processing modules to generate 3D trajectory visualizations and time-history plots for quantitative flight-path validation."
+      "Led a 4-engineer team studying store separation from a weapons-bay cavity (L/D = 5), automating transient CFD sweeps in ANSYS Fluent through PyFluent (k-ω SST, overset mesh, coupled 6-DOF motion) across ~200 release conditions.",
+      "Turned a manual, GUI-driven per-case workflow into a scripted pipeline that ran unattended overnight on an HPC cluster, about ten cases a night where one had progressed in a working day.",
+      "Generated a 1.2 TB+ aerodynamic dataset (~6 GB per case), with Python and MATLAB pipelines for Z-score outlier rejection (|Z| > 3, ~2-5% of points) and time-series feature extraction over 100,000+ datapoints.",
+      "Fit multivariate regression over pressure and force coefficients to predict separation trajectories, isolating pitching moment as the dominant predictor and checking coefficient signs against known aerodynamics.",
+      "Built MATLAB post-processing for 3D trajectory visualizations and time-history plots, and presented the results to military officers."
     ]
   },
   {
     id: 5,
-    role: "Founding Engineer",
+    role: "Founding Engineer (Part-time)",
     company: "Prana.ai",
     period: "Sep 2019 - Dec 2021",
     focus: "ai", // medical-imaging ML pipelines
     location: "Remote",
     logo: "/Prana.png",
     description: [
-      "Architected end-to-end ML pipelines processing 5M+ MRI/CT volumes from 20+ clinical sources, implementing normalization, volumetric patch extraction, augmentation, and data balancing for scalable training workflows.",
-      "Implemented a depthwise separable CNN for real-time 3D medical image segmentation, optimizing inference to achieve sub-second latency for diagnostic assistance.",
-      "Developed SO(3)-equivariant CNN-based super-resolution techniques using rotation-equivariant convolutions to improve image clarity by approximately 35%.",
-      "Designed containerized ML services deployed on GPU-backed infrastructure, implementing CI/CD workflows for reproducible training and model version control.",
-      "Contributed to securing $50,000 in pre-seed funding by building production-ready ML prototypes and demonstrating clinical viability."
+      "Built the training-data pipeline for a medical-imaging startup's 3D models over 5M+ MRI/CT images from partner hospitals, with intensity normalization, 64×64×64 patch extraction from volumes too large for GPU memory, and class-balanced sampling against a 95:5 foreground imbalance.",
+      "Trained depthwise-separable 3D CNNs for tumor segmentation, reaching under 0.8 s of GPU inference per volume with 8-40× fewer parameters than a standard 3D stack.",
+      "Developed SO(3)-equivariant CNNs with the e3nn library for volumetric super-resolution, lifting reconstruction SSIM by about 35% over trilinear interpolation, with PSNR agreeing.",
+      "One of four core engineers, working part-time alongside my undergraduate degree."
     ]
   },
   {
     id: 6,
-    role: "Project Head and Engineer",
+    role: "Project Manager",
     company: "Team Antariksh",
-    period: "Sep 2018 - Aug 2022",
+    period: "Aug 2018 - Jul 2022",
     focus: "aerospace", // CubeSat and sounding-rocket programmes
     location: "Bengaluru, India",
     logo: "/ta.svg",
     description: [
-      "Led a 100+ member interdisciplinary team developing aerospace systems including the RVSAT-1 2U CubeSat (launched December 2024 onboard ISRO’s PSLV C-60) and the ReSOLV-1 sounding rocket.",
-      "Contributed to CAD modeling, structural design, and subsystem integration for CubeSat development, ensuring mechanical compatibility and mission readiness.",
-      "Programmed Arduino-based flight microcontrollers in C++ to capture dynamic telemetry data during rocket launches, supporting real-time flight monitoring and post-flight analysis.",
-      "Coordinated cross-functional engineering efforts across aerostructures, avionics, propulsion, recovery, and payload integration.",
-      "Led sponsorship, outreach, and project execution strategy, managing stakeholder engagement and large-scale team coordination."
+      "Project Manager across both programmes of a 100+ member multidisciplinary student space team, the RVSAT-1 2U CubeSat and the RESOLV sounding-rocket programme (later flown as TARA-I), through their design and foundation phase.",
+      "Progressed through four roles in four years: Structure, Material & Design on the satellite, Aerodynamics on the rocket, Head of Sponsorship, Marketing & Procurement, then Project Manager.",
+      "Contributed to the ISRO Announcement of Opportunity proposals, the competitive national process through which RVSAT-1 won its flight opportunity.",
+      "Coordinated subsystem leads across structures, aerodynamics, avionics, propulsion and recovery, and led sponsorship and procurement for both programmes.",
+      "RVSAT-1 later flew on ISRO's PSLV-C60 (30 Dec 2024), built by later cohorts on the design foundation and specifications my batch handed forward."
     ]
   }
 ];

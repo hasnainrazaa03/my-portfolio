@@ -14,42 +14,43 @@ import type { ArchitectureDiagram } from '../types/content';
  * title, and the claim-integrity rules scan this file as well as constants.ts.
  */
 export const ARCHITECTURES: Readonly<Record<string, ArchitectureDiagram>> = {
-  // Authored from VIMAAN_MASTER.md section 3 ("End-to-End Architecture"),
-  // runtime side. No latency figures anywhere: the microphone-to-command path
-  // has never been measured end to end (see claimRules.ts).
+  // Authored from VIMAAN_MASTER.md (2026-12-11) section 3.1, runtime side, and
+  // section 4, the voice-command lifecycle. Since October 2026 the voice
+  // pipeline runs in its own process: X-Plane holds the GIL every frame and
+  // starved the worker thread the earlier design used.
   'Project Vimaan': {
     title: "One voice command, key press to read-back",
-    summary: "Blocking audio work stays off the simulator's thread, and four guards stand between the model's output and the aircraft, each with its own way out.",
+    summary: "A separate process does the listening and understanding; the plugin decides, acts, and checks the simulator afterwards. Every way out before the aircraft moves is a deterministic rule.",
     lanes: [
       {
-        label: "Worker thread",
-        why: "Microphone capture and speech recognition both block; on the simulator's thread they would freeze the aircraft mid-flight.",
+        label: "Voice-worker process",
+        why: "X-Plane holds Python's GIL every frame and starved an in-plugin thread of audio, so the mic, speech and both models run in their own process.",
         stages: [
-          { label: "Push-to-talk capture", detail: "Key-down starts one capture; a lock refuses a second", passes: "audio" },
-          { label: "Mic health check + speech-to-text", passes: "transcript" },
+          { label: "Press, or \"hey copilot\"", detail: "The microphone is already open, so recording starts 300 ms before the key went down", passes: "audio" },
+          { label: "Vosk, decoding while you speak", detail: "Offline, against grammars generated from the command table", passes: "transcript" },
+          { label: "Normalize + command model", detail: "Spoken numbers normalized; DistilBERT (int8) tags intent and slots", passes: "intent, slots" },
+          { label: "\"To\" or \"two\"? Two commands?", detail: "Checks that change the value, or the number of commands, before anything is sent", passes: "one result" },
         ],
       },
       {
-        label: "X-Plane main thread",
-        why: "A flight-loop callback drains the queue every 0.2 s, so every simulator call happens on the thread that owns the simulator.",
+        label: "X-Plane plugin, main thread",
+        why: "Every simulator call happens on the thread that owns the simulator; the plugin spends under 0.5 ms a frame on the worker.",
         stages: [
-          { label: "Normalize aviation input", detail: "Five ordered passes", passes: "normalized text" },
-          { label: "Joint DistilBERT", detail: "ONNX Runtime; knows nothing about X-Plane, safety or units", passes: "intent + slot logits" },
-          { label: "Decode", detail: "Softmax confidence; BIO tags into a slot dictionary", passes: "intent, slots" },
-          { label: "Correct + post-process", detail: "A spoken instance number overrides the model; range-aware slots", passes: "candidate command" },
-          { label: "Confidence floor", exit: { when: "below 0.55", outcome: "\"Please repeat that\" — nothing sent" } },
-          { label: "Actionable intent?", exit: { when: "chit-chat", outcome: "Acknowledged — no command" } },
-          { label: "Safety interlocks", exit: { when: "risky", outcome: "Spoken warning; confirmation gate armed" } },
-          { label: "Slot validation", exit: { when: "invalid value", outcome: "Rejected with a spoken error" }, passes: "validated command" },
-          { label: "Command the simulator", detail: "xp.commandOnce / xp.setDataf", passes: "result" },
-          { label: "Phonetic read-back", detail: "Spoken confirmation of what was done" },
+          { label: "Question?", exit: { when: "a question", outcome: "Answered; a question never acts" } },
+          { label: "One command at a time", exit: { when: "two commands", outcome: "\"One command at a time\"" } },
+          { label: "Confidence floor", exit: { when: "below 0.55", outcome: "\"Please repeat that\": nothing sent" } },
+          { label: "Refusal rules", detail: "Fragments and numbers that can't be right", exit: { when: "a lost or misheard digit", outcome: "\"Say the whole number\"" } },
+          { label: "Can this aircraft do it?", exit: { when: "no such control", outcome: "\"This aircraft has fixed gear\"" } },
+          { label: "Safety rules", detail: "Phase-aware; missing data counts as risky", exit: { when: "dangerous now", outcome: "Warning; held until override or repeat" } },
+          { label: "Validate + act", detail: "Values checked against declared bounds, never clamped; datarefs and X-Plane commands", passes: "spoken reply" },
+          { label: "Read back from the sim", detail: "About 1 s later; says so if the value didn't take" },
         ],
       },
     ],
-    handoffs: ["queue.Queue — the only thing the two threads share"],
+    handoffs: ["JSON lines over stdin and stdout: the only thing the two processes share"],
     notes: [
-      "The model consumes normalized text and returns logits. Everything domain-specific happens outside it, which is what makes the stack testable without a simulator.",
-      "The plugin does simulator I/O and nothing else; every decision is a pure function. That is why 284 tests run in under 8 seconds with no simulator, microphone, GPU or network.",
+      "The model consumes normalized text and returns intent and slots. Each refusal is a deterministic rule, added because a real flight or a measuring set showed a wrong action, and measured before it shipped.",
+      "About 4,000 unit tests run with no simulator, microphone, GPU or network, and an automated runner flies 12 scenarios on 9 aircraft in the simulator.",
     ],
   },
   // Authored from the repository's code (server/src/routes/import.ts,

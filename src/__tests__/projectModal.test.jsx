@@ -5,7 +5,6 @@ import ProjectModal from '../components/ProjectModal';
 const sampleProject = {
   title: 'Test Project',
   description: 'A short description.',
-  longDescription: 'A longer description for the modal body.',
   tech: ['React', 'Python'],
   images: ['/sample-1.png', '/sample-2.png'],
   githubLink: 'https://github.com/example/test',

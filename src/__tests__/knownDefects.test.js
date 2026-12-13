@@ -111,12 +111,13 @@ describe('known defect: canned fallback matches fragments of words (phase 2)', (
   });
 });
 
-describe('known defect: the input filter rejects ordinary questions (phase 2)', () => {
-  it.fails('a question about writing system prompts is accepted', () => {
+// Fixed in phase 2; sanitize.test.js and history.test.js cover the new rules.
+describe('fixed: the input filter accepts ordinary questions', () => {
+  it('a question about writing system prompts is accepted', () => {
     expect(sanitizeInput('Have you written a system prompt for an LLM product?').safe).toBe(true);
   });
 
-  it.fails('a bot reply that mentions a system prompt does not lock the conversation', () => {
+  it('a bot reply that mentions a system prompt does not lock the conversation', () => {
     const result = buildTurns({
       messages: [
         { role: 'user', content: 'What did you do at Deloitte?' },

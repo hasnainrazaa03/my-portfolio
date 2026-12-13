@@ -125,8 +125,9 @@ describe('known defect: the input filter rejects ordinary questions (phase 2)', 
   });
 });
 
-describe('known defect: streaming drops the model\'s own suggestions (phase 2)', () => {
-  it.fails('the suggestions the model wrote survive the stream', () => {
+// Fixed in phase 2; streamFormat.test.js covers chunking and the limits.
+describe('fixed: streaming keeps the model\'s own suggestions', () => {
+  it('the suggestions the model wrote survive the stream', () => {
     const streamer = createReplyStreamer({ rand: () => 0 });
     const deltas = ['I cut onboarding to 2.5 days. ', '[Ask about: ', 'the Pega workflow, ', 'or the statistics?]'];
     for (const d of deltas) {

@@ -20,11 +20,31 @@
  * Reaching the cap also means the rest of the completion is dead weight, so
  * `push` reports `complete` and the caller aborts the upstream request — that
  * is a real token saving on every long answer, not just a display nicety.
+ *
+ * One exception: once the model has STARTED its own "[Ask about: …]", the
+ * visible answer is final but the suggestions are not, so reading continues
+ * until the block closes. Stopping at its first token discarded the model's
+ * suggestions on every streamed reply and replaced them with the generic
+ * defaults ("how to reach me or skills and tools").
  */
 import { formatReply, splitSentences, type FormatOptions } from './replyFormat.js';
 
 /** The affordance `formatReply` owns. Never streamed; re-attached at the end. */
 const SUFFIX_START = '[Ask about:';
+
+/** Longest "[Ask about: …]" worth waiting for. Past it, stop reading and use the defaults. */
+const MAX_SUFFIX_CHARS = 300;
+
+/**
+ * Where the model's own suggestion block stands: not begun, begun but not yet
+ * closed, closed, or begun and running on with no "]" in sight.
+ */
+export function suffixState(raw: string): 'none' | 'open' | 'closed' | 'runaway' {
+  const at = raw.toLowerCase().indexOf(SUFFIX_START.toLowerCase());
+  if (at === -1) return 'none';
+  if (raw.indexOf(']', at) !== -1) return 'closed';
+  return raw.length - at > MAX_SUFFIX_CHARS ? 'runaway' : 'open';
+}
 
 /**
  * Length of the trailing run of `text` that could still grow into
@@ -78,7 +98,7 @@ export function visiblePrefix(raw: string, maxSentences: number): { text: string
 export interface StreamPush {
   /** Text to append on the client. Empty when this chunk produced nothing new. */
   emit: string;
-  /** The visible answer is finished; stop reading the upstream stream. */
+  /** Nothing more is needed from the model; stop reading the upstream stream. */
   complete: boolean;
 }
 
@@ -107,16 +127,21 @@ export function createReplyStreamer(options: FormatOptions & { maxSentences?: nu
       if (done) return { emit: '', complete: true };
 
       const { text, capped } = visiblePrefix(raw, maxSentences);
+      // `capped` means the visible text is final. Stop reading only if the
+      // model's suggestions are final too: closed, hopeless, or never begun
+      // before the answer overflowed the sentence cap.
+      const suffix = suffixState(raw);
+      const complete = suffix === 'closed' || suffix === 'runaway' || (suffix === 'none' && capped);
+      if (complete) done = true;
 
       // Defensive: the visible prefix must only ever grow. If a pathological
       // completion made it shrink, emit nothing rather than instruct the client
       // to delete text it has already painted.
-      if (!text.startsWith(emitted)) return { emit: '', complete: capped };
+      if (!text.startsWith(emitted)) return { emit: '', complete };
 
       const emit = text.slice(emitted.length);
       emitted = text;
-      if (capped) done = true;
-      return { emit, complete: capped };
+      return { emit, complete };
     },
 
     /** Canonical final reply — identical to the non-streaming response body. */

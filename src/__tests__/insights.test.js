@@ -114,6 +114,7 @@ describe('MENTIONS stays in step with the content', () => {
   it('does not count "USC Ledger" as USC', () => {
     const usc = MENTIONS.find((m) => m.label === 'USC');
     expect(usc.patterns.some((p) => p.test('tell me about USC Ledger'))).toBe(false);
+    expect(usc.patterns.some((p) => p.test('tell me about USC Banquet'))).toBe(false);
     expect(usc.patterns.some((p) => p.test('how is your MS at USC going'))).toBe(true);
   });
 });

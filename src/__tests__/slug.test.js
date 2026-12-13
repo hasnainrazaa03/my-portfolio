@@ -11,7 +11,7 @@ import { PROJECTS } from '../constants';
 
 describe('toSlug', () => {
   /**
-   * EVERY live project URL, pinned. Five of the nine used to be listed, so
+   * EVERY live project URL, pinned. Five of the first nine used to be listed, so
    * renaming any of the other four changed a public URL with the whole suite
    * still green — `sitemap:check` and `og:check` would only have said
    * "regenerate", not "you just retired a link somebody shared".
@@ -29,6 +29,11 @@ describe('toSlug', () => {
     ['Brain Tumor Segmentation (BraTS 2021 - Vision Transformer)', 'brain-tumor-segmentation-brats-2021-vision-transformer'],
     ['RVSAT-1 (Team Antariksh)', 'rvsat-1-team-antariksh'],
     ['ReSOLV-1 (Team Antariksh)', 'resolv-1-team-antariksh'],
+    ['HireCraft', 'hirecraft'],
+    ['AegisRAG', 'aegisrag'],
+    ['AeroSynthX', 'aerosynthx'],
+    ['OptiiFreight', 'optiifreight'],
+    ['USC Banquet Operations Platform', 'usc-banquet-operations-platform'],
   ])('%s -> %s', (title, slug) => {
     expect(toSlug(title)).toBe(slug);
   });
@@ -42,6 +47,7 @@ describe('toSlug', () => {
       'numerical-investigation-of-vortex-influence-on-naca-4412-airfoil',
       'brain-tumor-segmentation-brats-2021-vision-transformer',
       'rvsat-1-team-antariksh', 'resolv-1-team-antariksh',
+      'hirecraft', 'aegisrag', 'aerosynthx', 'optiifreight', 'usc-banquet-operations-platform',
     ]);
     const unpinned = PROJECTS.map((p) => toSlug(p.title)).filter((s) => !pinned.has(s));
     expect(unpinned, `add these to the table above: ${unpinned.join(', ')}`).toEqual([]);

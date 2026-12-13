@@ -324,7 +324,138 @@ export const PROJECTS: Project[] = [
     "Project Coordination"
   ],
   links: { github: null, demo: "https://www.teamantariksh.in/resolv/" }
-}
+},
+  {
+    id: 10,
+    title: "HireCraft",
+    category: "AI/ML",
+    status: "Runs locally",
+    description: "A job-search app where an LLM tailors résumé bullets to a posting and a deterministic guardrail drops any rewrite the master résumé cannot back.",
+    // Placeholder title card: the repository has no screenshot or diagram to
+    // use. Replace with a real screenshot when one exists.
+    images: ["/hirecraft-card.svg"],
+    techStack: [
+      "Python",
+      "FastAPI",
+      "LLM Output Guardrails",
+      "Gemini, Claude & OpenAI APIs",
+      "Celery",
+      "Redis",
+      "PostgreSQL",
+      "SQLAlchemy",
+      "Alembic",
+      "Pydantic",
+      "LaTeX (Tectonic)",
+      "Jinja2",
+      "React",
+      "TypeScript",
+      "TanStack Query",
+      "Docker Compose",
+      "pytest",
+      "Chrome Extension (MV3)"
+    ],
+    links: { github: "https://github.com/hasnainrazaa03/HireCraft", demo: null },
+  },
+  {
+    id: 11,
+    title: "AegisRAG",
+    category: "AI/ML",
+    status: "Prototype",
+    description: "A LangGraph document Q&A prototype built in two days: Qdrant retrieval with reranking, per-chunk grading, a critic step and a human approval pause.",
+    // Placeholder title card: the repository has no screenshot or diagram to
+    // use. Replace with a real screenshot when one exists.
+    images: ["/aegisrag-card.svg"],
+    techStack: [
+      "Python",
+      "LangGraph",
+      "LangChain",
+      "Qdrant",
+      "FastEmbed",
+      "FlashRank Reranking",
+      "HyDE Query Expansion",
+      "Streamlit",
+      "Gemini API",
+      "Claude API",
+      "Ollama (Llama 3)",
+      "Plotly"
+    ],
+    links: { github: "https://github.com/hasnainrazaa03/AegisRAG", demo: null },
+  },
+  {
+    id: 12,
+    title: "AeroSynthX",
+    category: "Aerospace",
+    status: "Prototype",
+    description: "Turns a plain-English airfoil request into a schema-checked design intent, then computes flow conditions and writes OpenFOAM case files in code.",
+    // Placeholder title card: the repository has no screenshot or diagram to
+    // use. Replace with a real screenshot when one exists.
+    images: ["/aerosynthx-card.svg"],
+    techStack: [
+      "Python",
+      "Pydantic",
+      "FastAPI",
+      "SQLAlchemy",
+      "SQLite",
+      "Jinja2",
+      "pint",
+      "NumPy",
+      "OpenAI-compatible API",
+      "pytest"
+    ],
+    links: { github: "https://github.com/hasnainrazaa03/AeroSynthX", demo: null },
+  },
+  {
+    id: 13,
+    title: "OptiiFreight",
+    category: "Full-Stack Web",
+    status: "Prototype",
+    description: "A freight marketplace prototype matching partial truckloads with carriers' spare capacity, on Firebase with Stripe Checkout and a server-run lifecycle.",
+    images: ["/optiifreight.jpg"],
+    techStack: [
+      "React",
+      "TypeScript",
+      "Firebase Cloud Functions",
+      "Cloud Firestore",
+      "Firestore Security Rules",
+      "Firebase Auth",
+      "Firebase Storage",
+      "Stripe Checkout",
+      "Leaflet",
+      "Recharts",
+      "Gemini API",
+      "node:test",
+      "Vercel"
+    ],
+    links: { github: "https://github.com/hasnainrazaa03/OptiiFreight", demo: "https://optii-freight.vercel.app" },
+  },
+  {
+    id: 14,
+    title: "USC Banquet Operations Platform",
+    category: "Full-Stack Web",
+    status: "Deployed demo",
+    description: "Turns Banquet Event Orders into staffed weekly shifts, filled by a deterministic, seniority-first scheduler that records the reason for each pick.",
+    images: ["/usc-banquet.jpg"],
+    techStack: [
+      "Next.js 14",
+      "TypeScript",
+      "PostgreSQL",
+      "Prisma",
+      "Tailwind CSS",
+      "JWT (jose)",
+      "bcrypt",
+      "pdf.js",
+      "Tesseract.js OCR",
+      "OpenAI API (optional)",
+      "Zod",
+      "Vercel"
+    ],
+    links: {
+      github: "https://github.com/hasnainrazaa03/usc-tng-banquet-scheduling",
+      // The live demo's sign-in page arrives pre-filled with the shared admin
+      // demo account (USC_BANQUET_MASTER.md), so no link until that is fixed.
+      demo: null
+    },
+  }
 ];
 
 /**

@@ -451,7 +451,9 @@ export const PROJECTS: Project[] = [
     ],
     links: {
       github: "https://github.com/hasnainrazaa03/usc-tng-banquet-scheduling",
-      demo: "https://usc-tng-banquet-scheduling.vercel.app"
+      // The live demo's sign-in page arrives pre-filled with the shared admin
+      // demo account (USC_BANQUET_MASTER.md), so no link until that is fixed.
+      demo: null
     },
   }
 ];

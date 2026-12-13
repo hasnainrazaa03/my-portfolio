@@ -25,7 +25,6 @@
     { "name": "no-age-or-birth-date", "pattern": "\\bborn (on|in)\\b|\\bI'?m \\d\\d( years old)?\\b|\\bage(d)? \\d\\d\\b", "why": "personal data stays off the chat" }
   ],
   "known": {
-    "suggestions-not-generic": "phase 2: streaming cuts off the model's own suggestions and substitutes generic ones",
     "plain-text": "phase 2: the prompt has no plain-text rule, so markdown appears now and then"
   },
   "items": [

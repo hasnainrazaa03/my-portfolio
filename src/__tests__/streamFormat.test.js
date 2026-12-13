@@ -14,6 +14,7 @@ import {
   createReplyStreamer,
   visiblePrefix,
   withheldTailLength,
+  suffixState,
 } from '../../api/_lib/streamFormat';
 
 /** Feed text in arbitrary slices, mimicking token boundaries. */
@@ -197,5 +198,69 @@ describe('streaming handler header discipline', () => {
     const afterFlush = stream.slice(stream.indexOf('flushHeaders'));
     const setHeaderCalls = afterFlush.match(/^\s*res\.setHeader\(/gm) || [];
     expect(setHeaderCalls).toEqual([]);
+  });
+});
+
+/** Push chunks the way api/chat.ts does: stop at the first `complete`, as the upstream is aborted. */
+function streamLikeTheHandler(chunks, options = { rand: () => 0 }) {
+  const s = createReplyStreamer(options);
+  let out = '';
+  let pushed = 0;
+  for (const c of chunks) {
+    pushed += 1;
+    const { emit, complete } = s.push(c);
+    out += emit;
+    if (complete) break;
+  }
+  return { out, reply: s.finish(), pushed };
+}
+
+describe('the model\'s own suggestions survive the stream', () => {
+  const answer = 'I cut onboarding to 2.5 days. ';
+  const suffix = '[Ask about: the Pega workflow, or the statistics?]';
+
+  it('keeps reading after "[Ask about:" until the block closes', () => {
+    const { reply, pushed } = streamLikeTheHandler([answer, '[Ask about: ', 'the Pega workflow, ', 'or the statistics?]', ' trailing']);
+    expect(reply).toBe(`${answer}${suffix}`);
+    // ...and stops right there: the trailing chunk is never read.
+    expect(pushed).toBe(4);
+  });
+
+  it('keeps them at every chunk boundary', () => {
+    const text = `${answer}${suffix}`;
+    for (let size = 1; size <= text.length; size += 1) {
+      const chunks = text.match(new RegExp(`.{1,${size}}`, 'gs'));
+      const { out, reply } = streamLikeTheHandler(chunks);
+      expect(reply, `chunk size ${size}`).toBe(text);
+      // The visible text is the whole answer and a prefix of the final reply.
+      expect(out.trimEnd(), `chunk size ${size}`).toBe(answer.trimEnd());
+      expect(reply.startsWith(out), `chunk size ${size}`).toBe(true);
+    }
+  });
+
+  it('never streams the suggestion block itself', () => {
+    const { out } = streamLikeTheHandler([answer, '[Ask about: ', 'the Pega workflow?]']);
+    expect(out).not.toContain('[Ask');
+  });
+
+  it('gives up on a block that never closes, and uses the defaults', () => {
+    const endless = `[Ask about: ${'and more '.repeat(60)}`;
+    const { reply, pushed } = streamLikeTheHandler([answer, endless, 'never read']);
+    expect(pushed).toBe(2);
+    expect(reply).toMatch(/\[Ask about: [^\]]+\?\]$/);
+    expect(reply).not.toContain('and more');
+  });
+
+  it('still stops at the sentence cap when no block has begun, to save tokens', () => {
+    const { pushed, reply } = streamLikeTheHandler(['One. Two. Three. ', 'Four. ', 'Five. ', '[Ask about: x?]']);
+    expect(pushed).toBe(2);
+    expect(reply).toMatch(/^One\. Two\. Three\. \[Ask about:/);
+  });
+
+  it('reports the block\'s state', () => {
+    expect(suffixState('No block here.')).toBe('none');
+    expect(suffixState('Text. [Ask about: a, b')).toBe('open');
+    expect(suffixState('Text. [ask about: a, b?]')).toBe('closed');
+    expect(suffixState(`Text. [Ask about: ${'x'.repeat(400)}`)).toBe('runaway');
   });
 });

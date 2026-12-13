@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Github, ExternalLink, X, ChevronLeft, ChevronRight,
+  ExternalLink, X, ChevronLeft, ChevronRight,
   Code, Terminal, Cpu, Database, Globe, Layers, Wind, Server,
   FileText
 } from 'lucide-react';
+import { Github } from './ui/brandIcons';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { LucideIcon } from 'lucide-react';
 import type { Project } from '../types/content';

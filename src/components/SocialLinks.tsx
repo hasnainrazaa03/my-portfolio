@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Github, Linkedin, Instagram } from 'lucide-react'; 
+import { Github, Linkedin, Instagram } from './ui/brandIcons';
 import { PERSONAL_INFO } from '../constants';
 
 const SocialLinks = ({ className = "" }) => {

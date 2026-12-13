@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Github, ExternalLink, Code, Star, GitCommit } from 'lucide-react';
+import { ExternalLink, Code, Star, GitCommit } from 'lucide-react';
+import { Github } from './ui/brandIcons';
 import { GitHubCalendar } from 'react-github-calendar';
 import { PERSONAL_INFO } from '../constants';
 import GitHubFeed from './GitHubFeed';

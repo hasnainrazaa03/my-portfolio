@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { ExternalLink, Github, ArrowLeft } from 'lucide-react';
+import { ExternalLink, ArrowLeft } from 'lucide-react';
+import { Github } from './ui/brandIcons';
 import { PROJECTS, PERSONAL_INFO } from '../constants';
 import { toSlug } from '../utils/slug';
 import LazyImage from './ui/LazyImage';

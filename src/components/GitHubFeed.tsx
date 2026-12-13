@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { GitCommit, GitPullRequest, Star, GitBranch, Disc, ExternalLink, Loader2, AlertCircle, Github } from 'lucide-react';
+import { GitCommit, GitPullRequest, Star, GitBranch, Disc, ExternalLink, Loader2, AlertCircle } from 'lucide-react';
+import { Github } from './ui/brandIcons';
 import { toFeedItems, timeAgo, type FeedItem, type GitHubEvent, type RecentWork } from '../utils/githubFeed';
 import { PERSONAL_INFO } from '../constants';
 

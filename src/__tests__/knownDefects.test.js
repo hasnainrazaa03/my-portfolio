@@ -150,8 +150,9 @@ describe('fixed: source links match whole words', () => {
   });
 });
 
-describe('known defect: voice input blocked by the site\'s own header (phase 2)', () => {
-  it.fails('Permissions-Policy lets the site itself use the microphone', () => {
+// Fixed in phase 2; e2e/smoke.spec.ts checks the header a real host sends.
+describe('fixed: voice input is allowed by the site\'s own header', () => {
+  it('Permissions-Policy lets the site itself use the microphone', () => {
     const vercel = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8'));
     const policy = vercel.headers.flatMap((h) => h.headers).find((h) => h.key === 'Permissions-Policy').value;
     expect(policy).toMatch(/microphone=\(self\)/);

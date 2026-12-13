@@ -93,40 +93,79 @@ export function resolveChain(raw: string | undefined = process.env.LLM_CHAIN): P
 
 // ── Anthropic ──────────────────────────────────────────────────────────────
 
-type ThinkingMode = 'omit' | 'disable';
+type ThinkingMode = 'omit' | 'disable' | 'between_tools';
 
 interface AnthropicTuning {
   /**
-   * `omit` = leave the param off. `disable` = send {type:'disabled'}.
-   * Models differ: Sonnet 5 / Opus 5 / 4.8 / 4.7 run adaptive thinking by
-   * DEFAULT, which is pure latency + cost for a 2-sentence persona reply, so
-   * we turn it off explicitly. Fable/Mythos reject `disabled` outright (400) —
-   * thinking is always on there. Haiku 4.5 and the 4.6 family default to off,
-   * so omitting is both correct and the safest wire shape.
+   * How to keep thinking out of a two-sentence persona reply, where it is pure
+   * latency and cost. Each model accepts a different spelling, and the wrong
+   * one is a 400 that silently pushes every chat onto the fallback provider:
+   * - `disable`: send {type:'disabled'}. Sonnet 5 / Opus 5 / 4.8 / 4.7 /
+   *   Haiku 5.5, at effort high or below.
+   * - `between_tools`: Sonnet 5.5's thinking-off setting; it 400s `disabled`,
+   *   and every other model 400s `between_tools`.
+   * - `omit`: leave the field off. Opus 5.5 and Fable/Mythos think always and
+   *   400 on `disabled`; the 4.6 family and older don't think unless asked.
    */
   thinking: ThinkingMode;
   /** `output_config.effort` is GA on 4.6+; it ERRORS on Haiku 4.5 / Sonnet 4.5. */
   effort: 'low' | null;
-  /** temperature is REJECTED (400) on Sonnet 5 / Opus 4.7+ / Fable. */
+  /** temperature is REJECTED (400) on Sonnet 5+, Opus 4.7+, Haiku 5.5 and Fable. */
   temperature: number | null;
+  /**
+   * Thinking counts toward max_tokens. Where it cannot be turned off, a reply-
+   * sized cap lets it use the whole budget and return no text at all.
+   */
+  maxTokens: number;
 }
 
+/** Room for short adaptive thinking plus the reply, on models that always think. */
+const THINKING_MAX_TOKENS = 4096;
+
+/** An optional `-YYYYMMDD` snapshot suffix after a model alias. */
+const DATED = '(-\\d{8})?$';
+const family = (pattern: string) => new RegExp(`^claude-(${pattern})${DATED}`);
+
 export function tuningFor(model: string): AnthropicTuning {
-  // Always-on thinking, sampling params removed.
-  if (/^claude-(fable|mythos)-5/.test(model)) {
-    return { thinking: 'omit', effort: 'low', temperature: null };
+  if (family('sonnet-5-5').test(model)) {
+    return { thinking: 'between_tools', effort: 'low', temperature: null, maxTokens: MAX_OUTPUT_TOKENS };
   }
-  // Thinking on by default, sampling params removed.
-  if (/^claude-(sonnet-5|opus-5|opus-4-8|opus-4-7)/.test(model)) {
-    return { thinking: 'disable', effort: 'low', temperature: null };
+  if (family('opus-5-5|(fable|mythos)-5(-\\d)?').test(model)) {
+    return { thinking: 'omit', effort: 'low', temperature: null, maxTokens: THINKING_MAX_TOKENS };
+  }
+  if (family('haiku-5-5|sonnet-5|opus-5|opus-4-8|opus-4-7').test(model)) {
+    return { thinking: 'disable', effort: 'low', temperature: null, maxTokens: MAX_OUTPUT_TOKENS };
   }
   // 4.6 family: thinking off unless requested, effort GA, sampling allowed.
-  if (/^claude-(sonnet-4-6|opus-4-6)/.test(model)) {
-    return { thinking: 'omit', effort: 'low', temperature: 0.4 };
+  if (family('sonnet-4-6|opus-4-6').test(model)) {
+    return { thinking: 'omit', effort: 'low', temperature: 0.4, maxTokens: MAX_OUTPUT_TOKENS };
   }
-  // Haiku 4.5 / Sonnet 4.5 / anything unrecognised: most conservative shape
-  // that cannot 400 — no thinking config, no effort.
-  return { thinking: 'omit', effort: null, temperature: 0.4 };
+  // Haiku 4.5, Sonnet 4.5 and older: no effort (it errors), sampling allowed.
+  if (/^claude-(3-|(haiku|sonnet|opus)-4(-[015])?(-\d{8})?$)/.test(model)) {
+    return { thinking: 'omit', effort: null, temperature: 0.4, maxTokens: MAX_OUTPUT_TOKENS };
+  }
+  // Anything unrecognised, such as a model newer than this code: send only what
+  // every model accepts. It may think by default, so leave room for that.
+  return { thinking: 'omit', effort: null, temperature: null, maxTokens: THINKING_MAX_TOKENS };
+}
+
+/**
+ * The tuning as request fields, shared by the plain and streaming calls.
+ * `between_tools` is newer than this SDK's types, so it goes in as a plain value.
+ */
+export function anthropicParams(tuning: AnthropicTuning) {
+  const thinking =
+    tuning.thinking === 'disable'
+      ? { thinking: { type: 'disabled' } as Anthropic.ThinkingConfigParam }
+      : tuning.thinking === 'between_tools'
+        ? { thinking: { type: 'between_tools' } as unknown as Anthropic.ThinkingConfigParam }
+        : {};
+  return {
+    max_tokens: tuning.maxTokens,
+    ...thinking,
+    ...(tuning.effort ? { output_config: { effort: tuning.effort } } : {}),
+    ...(tuning.temperature !== null ? { temperature: tuning.temperature } : {}),
+  };
 }
 
 async function callAnthropic(system: string, turns: ChatTurn[], opts: LlmOptions = {}): Promise<LlmResult> {
@@ -139,7 +178,7 @@ async function callAnthropic(system: string, turns: ChatTurn[], opts: LlmOptions
 
   const response = await client.messages.create({
     model,
-    max_tokens: MAX_OUTPUT_TOKENS,
+    ...anthropicParams(tuning),
     // The system prompt is byte-identical across every request, so a cache
     // breakpoint here is free upside. NOTE: at ~1K tokens this prompt sits
     // below the minimum cacheable prefix on most models, so caching will not
@@ -147,9 +186,6 @@ async function callAnthropic(system: string, turns: ChatTurn[], opts: LlmOptions
     // nothing to leave in place and starts paying off automatically.
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
     messages: turns.map((t) => ({ role: t.role, content: t.content })),
-    ...(tuning.thinking === 'disable' ? { thinking: { type: 'disabled' as const } } : {}),
-    ...(tuning.effort ? { output_config: { effort: tuning.effort } } : {}),
-    ...(tuning.temperature !== null ? { temperature: tuning.temperature } : {}),
   });
 
   // Safety classifiers can decline with HTTP 200 + an empty content array.
@@ -341,12 +377,9 @@ async function streamAnthropic(system: string, turns: ChatTurn[], onDelta: Delta
 
   const stream = client.messages.stream({
     model,
-    max_tokens: MAX_OUTPUT_TOKENS,
+    ...anthropicParams(tuning),
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
     messages: turns.map((t) => ({ role: t.role, content: t.content })),
-    ...(tuning.thinking === 'disable' ? { thinking: { type: 'disabled' as const } } : {}),
-    ...(tuning.effort ? { output_config: { effort: tuning.effort } } : {}),
-    ...(tuning.temperature !== null ? { temperature: tuning.temperature } : {}),
   });
 
   let text = '';

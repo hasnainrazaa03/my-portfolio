@@ -84,13 +84,14 @@ describe('known defect: recruiter facts missing from the prompt (phase 2)', () =
   });
 });
 
-describe('known defect: current Claude models get a request they reject (phase 2)', () => {
-  it.fails('Sonnet 5.5 and Opus 5.5 are not sent disabled thinking', () => {
+// Fixed in phase 2; anthropicRequest.test.js pins the full request per model.
+describe('fixed: current Claude models get a request they accept', () => {
+  it('Sonnet 5.5 and Opus 5.5 are not sent disabled thinking', () => {
     expect(tuningFor('claude-sonnet-5-5').thinking).not.toBe('disable');
     expect(tuningFor('claude-opus-5-5').thinking).not.toBe('disable');
   });
 
-  it.fails('Haiku 5.5 is not sent a temperature', () => {
+  it('Haiku 5.5 is not sent a temperature', () => {
     expect(tuningFor('claude-haiku-5-5').temperature).toBeNull();
   });
 });

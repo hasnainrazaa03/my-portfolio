@@ -12,6 +12,8 @@
  * under `known`; these are the code-level ones, checked with no model call.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createElement } from 'react';
+import { render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tuningFor } from '../../api/_lib/llm';
@@ -21,6 +23,7 @@ import { createReplyStreamer } from '../../api/_lib/streamFormat';
 import { deriveChatLinks } from '../../api/_lib/sourceLinks';
 import { getLocalResponse } from '../services/chatService';
 import { pastAvailability } from '../../evals/chat/grade.js';
+import ProjectCard from '../components/ProjectCard';
 
 const runChain = vi.fn();
 vi.mock('../../api/_lib/llm', async (importOriginal) => ({
@@ -158,5 +161,20 @@ describe('fixed: voice input is allowed by the site\'s own header', () => {
     const vercel = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8'));
     const policy = vercel.headers.flatMap((h) => h.headers).find((h) => h.key === 'Permissions-Policy').value;
     expect(policy).toMatch(/microphone=\(self\)/);
+  });
+});
+
+// Found while adding five projects whose status is "Prototype", "Deployed
+// demo" or "Runs locally": the card's badge is binary, so every
+// status other than "In Progress" reads "Completed" on the grid while the case
+// study shows the real one. Orbit's "Personal project" already did this.
+describe('known: a project card shows its own status', () => {
+  it.fails('a "Prototype" is not badged "Completed"', () => {
+    const project = {
+      id: 1, title: 'T', category: 'AI/ML', status: 'Prototype', description: 'd', longDescription: 'l',
+      images: ['/x.jpg'], techStack: ['Python'], links: { github: null, demo: null },
+    };
+    render(createElement(ProjectCard, { project, onClick() {} }));
+    expect(screen.queryByText('Completed')).toBeNull();
   });
 });

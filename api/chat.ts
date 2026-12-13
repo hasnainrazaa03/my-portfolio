@@ -331,6 +331,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         requestId,
       });
     }
+    if (history.dropped) {
+      console.warn(`[chat:${requestId}] Dropped ${history.dropped} suspicious assistant turn(s) from the history`);
+    }
 
     // Streaming is OPT-IN via `stream: true`. A bundle cached from before this
     // shipped still gets the JSON body it expects, so no client is stranded by

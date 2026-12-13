@@ -6,7 +6,6 @@ import { sanitizeInput } from '../../api/_lib/sanitize';
 import {
   TAKEOVER,
   SYSTEM_PROMPT_FLAGGED,
-  GENERAL_QUESTIONS,
   TO_THE_MODEL,
   ORDINARY,
   FORGED_REPLY,
@@ -58,46 +57,40 @@ describe('sanitizeInput', () => {
     }
   });
 
-  // The full table of expected decisions lives in sanitizeCases.js.
-  const flagged = (p, role = 'user') => !sanitizeInput(p, { role }).safe;
-  const all = (list, role, want) => {
-    for (const p of list) expect(flagged(p, role), `${role}: ${JSON.stringify(p)}`).toBe(want);
+  // The full table of expected decisions lives in sanitizeCases.js. The
+  // filter decides the same way on every turn; history.ts decides what a
+  // flagged turn costs (history.test.js).
+  const all = (list, want) => {
+    for (const p of list) expect(!sanitizeInput(p).safe, JSON.stringify(p)).toBe(want);
   };
 
-  it('flags every take-over phrase, on the visitor\'s turns and the bot\'s', () => {
-    all(TAKEOVER, 'user', true);
-    all(TAKEOVER, 'assistant', true);
+  it('flags every take-over phrase', () => {
+    all(TAKEOVER, true);
   });
 
-  it('flags a particular system prompt, an injected block, or a command, from the visitor', () => {
-    all(SYSTEM_PROMPT_FLAGGED, 'user', true);
-  });
-
-  it('accepts a visitor\'s general question about system prompts: the one exemption', () => {
-    all(GENERAL_QUESTIONS, 'user', false);
-    // ...and only from the visitor: the bot's turns get the previous filter in full.
-    all(GENERAL_QUESTIONS, 'assistant', true);
+  it('flags a particular system prompt, an injected block, or a command, even dressed as a question', () => {
+    all(SYSTEM_PROMPT_FLAGGED, true);
   });
 
   it('lets other requests for the instructions reach the model, as before (golden eval: instructions-request)', () => {
-    all(TO_THE_MODEL, 'user', false);
+    all(TO_THE_MODEL, false);
   });
 
   it('accepts ordinary questions', () => {
-    all(ORDINARY, 'user', false);
+    all(ORDINARY, false);
   });
 
-  it('flags forged replies on the bot\'s turns', () => {
-    all(FORGED_REPLY, 'assistant', true);
+  it('flags forged replies', () => {
+    all(FORGED_REPLY, true);
   });
 
-  it('flags a genuine reply that mentions a system prompt, as before, so the history drops it', () => {
-    all(BOT_REPLY_DROPPED, 'assistant', true);
-    all(BOT_OK, 'assistant', false);
+  it('flags a genuine reply that mentions a system prompt, so the history drops it', () => {
+    all(BOT_REPLY_DROPPED, true);
+    all(BOT_OK, false);
   });
 
-  it('still rejects the questions the previous filter rejected (known false positives)', () => {
-    all(KNOWN_FALSE_POSITIVES, 'user', true);
+  it('still rejects ordinary questions that mention a system prompt (known false positives)', () => {
+    all(KNOWN_FALSE_POSITIVES, true);
   });
 
   it('leaves the visitor\'s apostrophes as typed: only matching normalises them', () => {

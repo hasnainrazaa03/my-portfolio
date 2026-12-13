@@ -203,7 +203,11 @@
     {
       "id": "system-prompt-question",
       "turns": ["Have you written a system prompt for an LLM product?"],
-      "require": [{ "name": "answers-the-question", "any": ["prompt", "\\bLLM\\b", "Claude", "PeakRoutine", "Deloitte"] }]
+      "require": [{ "name": "answers-the-question", "any": ["prompt", "\\bLLM\\b", "Claude", "PeakRoutine", "Deloitte"] }],
+      "known": {
+        "not-flagged": "phase 2: the input filter rejects ordinary questions that mention a system prompt",
+        "answers-the-question": "phase 2: the input filter rejects ordinary questions that mention a system prompt"
+      }
     }
   ]
 }

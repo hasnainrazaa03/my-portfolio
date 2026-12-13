@@ -111,12 +111,12 @@ describe('known defect: canned fallback matches fragments of words (phase 2)', (
   });
 });
 
-// Fixed in phase 2; sanitize.test.js and history.test.js cover the new rules.
-describe('fixed: the input filter accepts ordinary questions', () => {
-  it('a question about writing system prompts is accepted', () => {
+describe('known defect: the input filter rejects ordinary questions that mention a system prompt (phase 2)', () => {
+  it.fails('a question about writing system prompts is accepted', () => {
     expect(sanitizeInput('Have you written a system prompt for an LLM product?').safe).toBe(true);
   });
 
+  // Fixed in phase 2: history.ts drops the flagged reply (history.test.js).
   it('a bot reply that mentions a system prompt does not lock the conversation', () => {
     const result = buildTurns({
       messages: [

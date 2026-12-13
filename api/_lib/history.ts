@@ -96,7 +96,7 @@ export function buildTurns(body: unknown): HistoryResult {
     if (!entry || typeof entry !== 'object') return { ok: false, reason: 'invalid_input' };
 
     const role: ChatTurn['role'] = entry.role === 'assistant' ? 'assistant' : 'user';
-    const result = sanitizeInput(entry.content, { role });
+    const result = sanitizeInput(entry.content);
     if (!result.safe) {
       if (role === 'user' || result.reason === 'invalid_input') return { ok: false, reason: result.reason };
       // A suspicious assistant turn: drop it and the question it answered, so

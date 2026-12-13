@@ -164,17 +164,17 @@ describe('fixed: voice input is allowed by the site\'s own header', () => {
   });
 });
 
-// Found while adding five projects whose status is "Prototype", "Deployed
-// demo" or "Runs locally": the card's badge is binary, so every
-// status other than "In Progress" reads "Completed" on the grid while the case
-// study shows the real one. Orbit's "Personal project" already did this.
-describe('known: a project card shows its own status', () => {
-  it.fails('a "Prototype" is not badged "Completed"', () => {
+// Fixed: the card's badge was binary, so every status other than "In
+// Progress" read "Completed" on the grid while the case study showed the real
+// one. Found while adding a prototype, a demo and a local-only app.
+describe('fixed: a project card shows its own status', () => {
+  it('a "Prototype" is not badged "Completed"', () => {
     const project = {
       id: 1, title: 'T', category: 'AI/ML', status: 'Prototype', description: 'd', longDescription: 'l',
       images: ['/x.jpg'], techStack: ['Python'], links: { github: null, demo: null },
     };
     render(createElement(ProjectCard, { project, onClick() {} }));
     expect(screen.queryByText('Completed')).toBeNull();
+    expect(screen.getByText('Prototype')).toBeInTheDocument();
   });
 });

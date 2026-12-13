@@ -18,6 +18,7 @@ const TECH_SHOWN = 6;
 
 const ProjectCard = ({ project, onClick }: ProjectCardProps) => {
   const isInProgress = project.status === "In Progress";
+  const isCompleted = project.status === "Completed";
   const thumbnail = project.images?.[0];
   // State-driven: hide the whole thumbnail wrapper if the image fails to load
   // (replaces a direct `e.target.parentElement.style.display` DOM mutation).
@@ -59,22 +60,19 @@ const ProjectCard = ({ project, onClick }: ProjectCardProps) => {
           {project.category}
         </span>
         <div className="flex items-center gap-2">
-          <div className={`flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ${
-            isInProgress 
-              ? 'bg-yellow-400/20 text-yellow-800 dark:text-yellow-400 border border-yellow-400/30' 
-              : 'bg-green-400/20 text-green-800 dark:text-green-400 border border-green-400/30'
+          {/* The project's own status. Anything other than "In Progress" used
+              to read "Completed", so prototypes and demos were badged as
+              finished work while their case studies said otherwise. */}
+          <div className={`flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
+            isInProgress
+              ? 'bg-yellow-400/20 text-yellow-800 dark:text-yellow-400 border border-yellow-400/30'
+              : isCompleted
+                ? 'bg-green-400/20 text-green-800 dark:text-green-400 border border-green-400/30'
+                : 'bg-slate-400/15 text-slate-700 dark:text-slate-300 border border-slate-400/30'
           }`}>
-            {isInProgress ? (
-              <>
-                <Zap size={12} />
-                <span>In Progress</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle size={12} />
-                <span>Completed</span>
-              </>
-            )}
+            {isInProgress && <Zap size={12} aria-hidden="true" />}
+            {isCompleted && <CheckCircle size={12} aria-hidden="true" />}
+            <span>{project.status}</span>
           </div>
           {/* Maximize, not ExternalLink: this opens a detail modal, it does
               not navigate away. The old glyph promised the wrong thing. */}
